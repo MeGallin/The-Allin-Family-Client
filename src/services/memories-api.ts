@@ -1,9 +1,15 @@
 import { apiUrl, request } from './api-client'
 import { writeRequest } from './write-request'
+import { withRequestTimeout } from './request-timeout'
 import type { FamilyMemory, MemoryAction, MemorySnapshot } from '../features/memories/types'
 
 export const getMemories = (signal?: AbortSignal) =>
-  request<MemorySnapshot>('/memories', undefined, signal)
+  withRequestTimeout(
+    (bounded) => request<MemorySnapshot>('/memories', undefined, bounded),
+    signal,
+    15_000,
+    'Loading the memories is taking longer than expected. Please refresh to try again.',
+  )
 export function memoryPhotoUrl(memory: FamilyMemory, width?: 160 | 480 | 960 | 1600) {
   return apiUrl(
     `/memories/photo?id=${encodeURIComponent(memory.id)}&v=${encodeURIComponent(memory.photoKey ?? '')}${width && (memory.photoWidth ?? Infinity) > width ? '&width=' + width : ''}`,
@@ -42,7 +48,12 @@ export async function changeMemory(action: MemoryAction, body: object, photo?: F
   form.set('payload', JSON.stringify(body))
   if (photo) form.set('photo', photo)
   try {
-    return await writeRequest<MemorySnapshot>('/memories/' + action, form, controller.signal)
+    return await withRequestTimeout(
+      (bounded) => writeRequest<MemorySnapshot>('/memories/' + action, form, bounded),
+      controller.signal,
+      // Allow a selected photo time to upload before treating its save as uncertain.
+      photo ? 120_000 : 15_000,
+    )
   } finally {
     uploads.delete(controller)
   }
