@@ -1,7 +1,8 @@
+import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { deadlineFromHours } from '../../../features/polls/poll-deadline'
 import { PollDeadlinePicker } from './PollDeadlinePicker'
 import { useId, useRef, useState, type FormEvent } from 'react'
-import type { FamilyPollRecord } from '../../../features/polls/types'
+import type { FamilyPollRecord, PollDraft } from '../../../features/polls/types'
 import { usePolls } from '../../../features/polls/usePolls'
 import { Modal } from '../../ui/Modal'
 import './PollComposer.css'
@@ -15,6 +16,9 @@ export default function PollComposer({
   onClose: () => void
 }) {
   const { add, edit, pending, error, polls, clearError } = usePolls()
+  const recovery = useCreateRecovery<{ body: PollDraft; key: string }>(({ body, key }, failed) =>
+    add(body, key, failed),
+  )
   const [original, setOriginal] = useState(poll)
   const [title, setTitle] = useState(poll?.title ?? '')
   const [detail, setDetail] = useState(poll?.detail ?? '')
@@ -29,7 +33,8 @@ export default function PollComposer({
     options: poll?.options.map((option) => option.label) ?? ['', ''],
   })
   const guard = useDraftGuard(
-    JSON.stringify({ title, detail, closesAt, reopen, options }) !== JSON.stringify(baseline),
+    recovery.uncertain ||
+      JSON.stringify({ title, detail, closesAt, reopen, options }) !== JSON.stringify(baseline),
     pending,
   )
   const close = () => guard.close(onClose)
@@ -53,6 +58,10 @@ export default function PollComposer({
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || stale) return
+    if (recovery.uncertain) {
+      if (await recovery.retry()) guard.complete(onClose)
+      return
+    }
     const choices = options.map((value) => value.trim())
     if (!title.trim() || choices.some((choice) => !choice)) {
       setProblem('Add a question and fill in each choice.')
@@ -81,7 +90,9 @@ export default function PollComposer({
     const signature = JSON.stringify(draft)
     if (!addition.current || addition.current.signature !== signature)
       addition.current = { signature, key: crypto.randomUUID() }
-    const saved = original ? await edit(original, draft) : await add(draft, addition.current.key)
+    const saved = original
+      ? await edit(original, draft)
+      : await recovery.run({ body: draft, key: addition.current.key })
     if (saved) guard.complete(onClose)
     else requestAnimationFrame(() => errorRef.current?.focus())
   }
@@ -117,7 +128,16 @@ export default function PollComposer({
           }}
         />
       )}
-      <form onSubmit={(event) => void save(event)} className="poll-composer">
+      {recovery.uncertain && (
+        <p className="note" role="status">
+          Saving could not be confirmed. Retry this save before making further changes.
+        </p>
+      )}
+      <form
+        noValidate={recovery.uncertain}
+        onSubmit={(event) => void save(event)}
+        className="poll-composer"
+      >
         <label htmlFor={id + '-title'}>Question</label>
         <input
           id={id + '-title'}
@@ -125,7 +145,7 @@ export default function PollComposer({
           onChange={(e) => setTitle(e.target.value)}
           maxLength={160}
           required
-          disabled={pending}
+          disabled={pending || recovery.uncertain}
         />
         <label htmlFor={id + '-detail'}>Details (optional)</label>
         <textarea
@@ -134,13 +154,13 @@ export default function PollComposer({
           onChange={(e) => setDetail(e.target.value)}
           maxLength={1000}
           rows={3}
-          disabled={pending}
+          disabled={pending || recovery.uncertain}
         />
         <PollDeadlinePicker
           key={original?.version ?? 'new'}
           value={closesAt}
           onChange={setClosesAt}
-          disabled={pending}
+          disabled={pending || recovery.uncertain}
           editing={!!original}
         />
         {original?.closed && (
@@ -148,7 +168,7 @@ export default function PollComposer({
             <input
               type="checkbox"
               checked={reopen}
-              disabled={pending}
+              disabled={pending || recovery.uncertain}
               onChange={(e) => setReopen(e.target.checked)}
             />
             <span>
@@ -157,7 +177,7 @@ export default function PollComposer({
             </span>
           </label>
         )}
-        <fieldset disabled={pending}>
+        <fieldset disabled={pending || recovery.uncertain}>
           <legend>Choices</legend>
           {options.map((option, index) => (
             <div className="poll-composer__option" key={index}>
@@ -211,7 +231,13 @@ export default function PollComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale}>
-            {pending ? 'Saving…' : original ? 'Save changes' : 'Share poll'}
+            {pending
+              ? 'Saving…'
+              : recovery.uncertain
+                ? 'Retry this save'
+                : original
+                  ? 'Save changes'
+                  : 'Share poll'}
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel

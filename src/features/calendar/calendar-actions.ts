@@ -1,11 +1,11 @@
-import { executeWrite } from '../../app/execute-write'
+import { executeWrite, type WriteFailureHandler } from '../../app/execute-write'
 import type { AppDispatch, RootState } from '../../app/store'
 import { calendarApi, type CalendarWrite } from '../../services/calendar-query'
 
 import { calendarWriteStarted, calendarWriteFinished, calendarFeedback } from './calendar-ui-slice'
 
 export const executeCalendarWrite =
-  (action: CalendarWrite['action'], body: object) =>
+  (action: CalendarWrite['action'], body: object, onFailure?: WriteFailureHandler) =>
   async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean> => {
     return executeWrite(dispatch, getState, {
       busy: (state) => state.calendarUi.busy,
@@ -41,6 +41,7 @@ export const executeCalendarWrite =
           }),
         ),
 
+      failed: onFailure,
       finish: () => {
         dispatch(calendarWriteFinished())
       },

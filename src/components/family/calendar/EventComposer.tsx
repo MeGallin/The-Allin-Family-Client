@@ -1,7 +1,8 @@
+import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { RemovalDelayHint } from '../../removals/RemovalDelayHint'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useCalendar } from '../../../features/calendar/useCalendar'
-import type { FamilyEvent } from '../../../features/calendar/types'
+import type { FamilyEvent, EventDraft } from '../../../features/calendar/types'
 import { dateInputValue, eventDate, validDateInput } from '../../../lib/dates'
 import { Modal } from '../../ui/Modal'
 import './EventComposer.css'
@@ -33,10 +34,17 @@ export default function EventComposer({
 }) {
   const { events, add, edit, remove, pending, error, failure, clearError, refresh, loading } =
     useCalendar()
+  const recovery = useCreateRecovery<{ body: EventDraft; key: string }>(({ body, key }, failed) =>
+    add(body, key, failed),
+  )
+  const addition = useRef<{ signature: string; key: string } | null>(null)
   const [original, setOriginal] = useState(event)
   const [baseline, setBaseline] = useState(() => fields(event, initialDay))
   const [draft, setDraft] = useState(baseline)
-  const guard = useDraftGuard(JSON.stringify(draft) !== JSON.stringify(baseline), pending)
+  const guard = useDraftGuard(
+    recovery.uncertain || JSON.stringify(draft) !== JSON.stringify(baseline),
+    pending,
+  )
   const [validation, setValidation] = useState('')
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [restoreFocus, setRestoreFocus] = useState(false)
@@ -67,6 +75,10 @@ export default function EventComposer({
   async function submit(submitEvent: FormEvent<HTMLFormElement>) {
     submitEvent.preventDefault()
     if (pending || stale) return
+    if (recovery.uncertain) {
+      if (await recovery.retry()) guard.complete(onClose)
+      return
+    }
     // Read native date/time controls at submit as well as keeping a controlled draft.
     // This covers date-picker/autofill changes that do not emit React's change event.
     const form = new FormData(submitEvent.currentTarget)
@@ -108,7 +120,11 @@ export default function EventComposer({
       timeZone: timeUnchanged ? original.timeZone : localZone(),
       detail: draft.detail.trim(),
     }
-    if (await (original ? edit(original, body) : add(body))) guard.complete(onClose)
+    const signature = JSON.stringify(body)
+    if (addition.current?.signature !== signature)
+      addition.current = { signature, key: crypto.randomUUID() }
+    if (await (original ? edit(original, body) : recovery.run({ body, key: addition.current.key })))
+      guard.complete(onClose)
     else setRestoreFocus(true)
   }
   async function removeEvent() {
@@ -155,14 +171,19 @@ export default function EventComposer({
           closing.
         </p>
       )}
-      <form onSubmit={submit} aria-busy={pending}>
+      {recovery.uncertain && (
+        <p className="note" role="status">
+          Saving could not be confirmed. Retry this save before making further changes.
+        </p>
+      )}
+      <form noValidate={recovery.uncertain} onSubmit={submit} aria-busy={pending}>
         <label htmlFor={id + '-title'}>What’s the plan?</label>
         <input
           ref={titleRef}
           id={id + '-title'}
           required
           maxLength={80}
-          disabled={pending}
+          disabled={pending || recovery.uncertain}
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
         />
@@ -170,7 +191,7 @@ export default function EventComposer({
           <input
             type="checkbox"
             checked={draft.allDay}
-            disabled={pending}
+            disabled={pending || recovery.uncertain}
             onChange={(e) =>
               setDraft({
                 ...draft,
@@ -185,7 +206,7 @@ export default function EventComposer({
           <input
             type="checkbox"
             checked={draft.annually}
-            disabled={pending}
+            disabled={pending || recovery.uncertain}
             onChange={(e) =>
               setDraft({
                 ...draft,
@@ -212,7 +233,7 @@ export default function EventComposer({
               required
               min="1000-01-01"
               max="9998-12-31"
-              disabled={pending}
+              disabled={pending || recovery.uncertain}
               value={draft.day}
               onChange={(e) => setDraft({ ...draft, day: e.target.value })}
               onInput={(e) => {
@@ -229,7 +250,7 @@ export default function EventComposer({
                 type="time"
                 name="time"
                 required
-                disabled={pending}
+                disabled={pending || recovery.uncertain}
                 value={draft.time}
                 onChange={(e) => setDraft({ ...draft, time: e.target.value })}
                 onInput={(e) => {
@@ -247,7 +268,7 @@ export default function EventComposer({
           id={id + '-detail'}
           rows={3}
           maxLength={300}
-          disabled={pending}
+          disabled={pending || recovery.uncertain}
           value={draft.detail}
           onChange={(e) => setDraft({ ...draft, detail: e.target.value })}
         />
@@ -257,13 +278,24 @@ export default function EventComposer({
           </p>
         )}
         {failure?.status === 409 && !stale && (
-          <button type="button" className="button-link" onClick={refresh} disabled={pending}>
+          <button
+            type="button"
+            className="button-link"
+            onClick={refresh}
+            disabled={pending || recovery.uncertain}
+          >
             Refresh latest event
           </button>
         )}
         <div className="actions">
           <button type="submit" disabled={pending || loading || stale || !draft.title.trim()}>
-            {pending ? 'Saving…' : original ? 'Save changes' : 'Add event'}
+            {pending
+              ? 'Saving…'
+              : recovery.uncertain
+                ? 'Retry this save'
+                : original
+                  ? 'Save changes'
+                  : 'Add event'}
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel
@@ -282,7 +314,7 @@ export default function EventComposer({
               <div className="actions">
                 <button
                   type="button"
-                  disabled={pending}
+                  disabled={pending || recovery.uncertain}
                   onClick={() => guard.close(() => void removeEvent())}
                 >
                   {pending ? 'Removing…' : 'Yes, remove event'}
@@ -291,7 +323,7 @@ export default function EventComposer({
                   ref={keepRef}
                   type="button"
                   className="secondary"
-                  disabled={pending}
+                  disabled={pending || recovery.uncertain}
                   onClick={() => setConfirmRemove(false)}
                 >
                   Keep event
@@ -303,7 +335,7 @@ export default function EventComposer({
               ref={removeRef}
               type="button"
               className="button-link"
-              disabled={pending}
+              disabled={pending || recovery.uncertain}
               onClick={() => setConfirmRemove(true)}
             >
               Remove event

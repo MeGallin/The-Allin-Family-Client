@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { useOnline } from '../../hooks/useOnline'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
@@ -21,6 +22,17 @@ export function useDailyWord() {
   })
   const data = query.data?.ownerId === ownerId ? query.data : undefined
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
+  const reset = mutation.reset
+  const refresh = useCallback(() => {
+    reset()
+    if (ownerId)
+      void dispatch(
+        dailyWordApi.endpoints.getDailyWord.initiate(ownerId, {
+          subscribe: false,
+          forceRefetch: true,
+        }),
+      )
+  }, [reset, ownerId, dispatch])
   return {
     ownerId,
     data,
@@ -35,16 +47,7 @@ export function useDailyWord() {
       ? 'You’re offline. Your typed word is kept; reconnect before submitting.'
       : (failure?.message ?? ''),
     clearError: mutation.reset,
-    refresh: () => {
-      mutation.reset()
-      if (ownerId)
-        void dispatch(
-          dailyWordApi.endpoints.getDailyWord.initiate(ownerId, {
-            subscribe: false,
-            forceRefetch: true,
-          }),
-        )
-    },
+    refresh,
     write: (action: WordWrite['action'], body: object) =>
       online ? dispatch(executeDailyWordWrite({ action, body })) : Promise.resolve(null),
     ...useRemovals('dailyWord'),

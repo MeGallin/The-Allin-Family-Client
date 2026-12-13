@@ -1,3 +1,5 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
+import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import type {
   HouseholdJob,
@@ -23,7 +25,7 @@ export function JobComposer({
   busy: boolean
   error: string
   latest?: HouseholdJob
-  onSave: (w: JobWrite) => Promise<boolean>
+  onSave: (w: JobWrite, onFailure?: WriteFailureHandler) => Promise<boolean>
   onClose: () => void
 }) {
   const baseline: JobDraft = {
@@ -35,25 +37,31 @@ export function JobComposer({
     repeat: job?.repeat ?? 'none',
     assigneeId: job?.assigneeId ?? null,
   }
+  const recovery = useCreateRecovery<JobWrite>((write, failed) => onSave(write, failed))
   const [draft, setDraft] = useState(baseline)
-  const guard = useDraftGuard(JSON.stringify(draft) !== JSON.stringify(baseline), busy)
+  const guard = useDraftGuard(
+    recovery.uncertain || JSON.stringify(draft) !== JSON.stringify(baseline),
+    busy,
+  )
   const id = useId()
   const attempt = useRef<{ signature: string; key: string } | null>(null)
   const stale = !!job && (!latest || latest.version !== job.version)
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy || stale) return
+    if (recovery.uncertain) {
+      if (await recovery.retry()) guard.complete(onClose)
+      return
+    }
     const body = { ...draft, ...(job ? { id: job.id, version: job.version } : {}) }
     const signature = JSON.stringify(body)
     if (attempt.current?.signature !== signature)
       attempt.current = { signature, key: crypto.randomUUID() }
-    if (
-      await onSave({
-        action: job ? 'edit' : 'add',
-        body: { ...body, requestKey: attempt.current.key },
-      })
-    )
-      guard.complete(onClose)
+    const write: JobWrite = {
+      action: job ? 'edit' : 'add',
+      body: { ...body, requestKey: attempt.current.key },
+    }
+    if (await (job ? onSave(write) : recovery.run(write))) guard.complete(onClose)
   }
   return (
     <Modal
@@ -73,10 +81,15 @@ export function JobComposer({
           saving.
         </p>
       )}
-      <form onSubmit={submit}>
+      {recovery.uncertain && (
+        <p className="note" role="status">
+          Saving could not be confirmed. Retry this save before making further changes.
+        </p>
+      )}
+      <form onSubmit={submit} noValidate={recovery.uncertain}>
         <label htmlFor={id + 'title'}>Job title</label>
         <input
-          disabled={busy}
+          disabled={busy || recovery.uncertain}
           id={id + 'title'}
           required
           maxLength={120}
@@ -85,7 +98,7 @@ export function JobComposer({
         />
         <label htmlFor={id + 'note'}>Note (optional)</label>
         <textarea
-          disabled={busy}
+          disabled={busy || recovery.uncertain}
           id={id + 'note'}
           maxLength={2000}
           value={draft.note}
@@ -93,7 +106,7 @@ export function JobComposer({
         />
         <label htmlFor={id + 'area'}>Room or area (optional)</label>
         <input
-          disabled={busy}
+          disabled={busy || recovery.uncertain}
           id={id + 'area'}
           maxLength={80}
           value={draft.area}
@@ -101,7 +114,7 @@ export function JobComposer({
         />
         <label htmlFor={id + 'day'}>Target day (optional)</label>
         <input
-          disabled={busy}
+          disabled={busy || recovery.uncertain}
           id={id + 'day'}
           type="date"
           min="1000-01-01"
@@ -117,7 +130,7 @@ export function JobComposer({
         <p className="note">A planning guide, never a deadline. Leave empty for a flexible job.</p>
         <label htmlFor={id + 'repeat'}>Repeat</label>
         <select
-          disabled={busy}
+          disabled={busy || recovery.uncertain}
           id={id + 'repeat'}
           value={draft.repeat}
           onChange={(e) => setDraft({ ...draft, repeat: e.target.value as JobDraft['repeat'] })}
@@ -134,7 +147,7 @@ export function JobComposer({
           <>
             <label htmlFor={id + 'person'}>Assign to</label>
             <select
-              disabled={busy}
+              disabled={busy || recovery.uncertain}
               id={id + 'person'}
               value={draft.assigneeId ?? ''}
               onChange={(e) =>
@@ -157,7 +170,7 @@ export function JobComposer({
         )}
         <div className="actions">
           <button disabled={busy || stale || !draft.title.trim()}>
-            {busy ? 'Saving…' : 'Save job'}
+            {busy ? 'Saving…' : recovery.uncertain ? 'Retry this save' : 'Save job'}
           </button>
           <button
             type="button"

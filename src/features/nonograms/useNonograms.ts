@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { useOnline } from '../../hooks/useOnline'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
@@ -20,6 +21,11 @@ export function useNonograms() {
   const [, mutation] = nonogramApi.useChangeNonogramMutation({ fixedCacheKey: 'nonogram-write' })
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
   const removals = useRemovals('nonograms')
+  const write = useCallback(
+    (write: NonogramWrite) =>
+      online ? dispatch(executeNonogramWrite(write)) : Promise.resolve(false),
+    [online, dispatch],
+  )
   return {
     ownerId,
     ui,
@@ -49,8 +55,7 @@ export function useNonograms() {
         return null
       }
     },
-    write: (write: NonogramWrite) =>
-      online ? dispatch(executeNonogramWrite(write)) : Promise.resolve(false),
+    write,
     ...removals,
   }
 }

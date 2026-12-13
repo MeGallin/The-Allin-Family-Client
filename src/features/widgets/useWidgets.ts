@@ -1,3 +1,4 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
 import { useOnline } from '../../hooks/useOnline'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store-hooks'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
@@ -50,8 +51,8 @@ export function useWidgets() {
           }),
         )
     },
-    add: (draft: WidgetDraft, requestKey: string) =>
-      dispatch(executeWidgetWrite({ action: 'add', body: { ...draft, requestKey } })),
+    add: (draft: WidgetDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
+      dispatch(executeWidgetWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),
     edit: (widget: FamilyWidget, draft: WidgetDraft) =>
       dispatch(
         executeWidgetWrite({

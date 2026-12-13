@@ -1,3 +1,4 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRef, useState, type PointerEvent } from 'react'
 import { GripVertical, Plus } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
@@ -73,8 +74,8 @@ export default function HouseholdJobs() {
     data?.members.find((m) => m.id === id)?.name ?? (id ? 'Family member' : 'Unassigned')
   const detail = all.find((j) => j.id === details)
   const selectedRemoval = jobs.find((j) => j.id === deleting?.id)
-  async function save(write: JobWrite) {
-    return dispatch(executeJobWrite(write))
+  async function save(write: JobWrite, onFailure?: WriteFailureHandler) {
+    return dispatch(executeJobWrite(write, onFailure))
   }
   async function act(action: JobWrite['action'], job: HouseholdJob) {
     const body = { id: job.id, version: job.version }

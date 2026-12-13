@@ -12,9 +12,11 @@ import { LoadingState } from '../../ui/LoadingState'
 import './HomeRecap.css'
 
 function sourcePath(item: HomeRecapItem) {
-  return item.source === 'calendar' && item.startsAt
-    ? calendarEventPath({ id: item.recordId, startsAt: item.startsAt, allDay: !!item.allDay })
-    : builtinWidgetPath('shopping', 'show=all')
+  if (item.source === 'calendar')
+    return item.startsAt
+      ? calendarEventPath({ id: item.recordId, startsAt: item.startsAt, allDay: !!item.allDay })
+      : '/calendar'
+  return builtinWidgetPath('shopping', 'show=all')
 }
 
 export function HomeRecap({ ownerId }: { ownerId: number }) {
@@ -31,13 +33,15 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
   const [review, mutation] = homeRecapApi.useReviewHomeRecapMutation()
   const returnFocus = useRef<HTMLElement | null>(null)
   const items = query.currentData?.items ?? []
-  const error = shoppingError(mutation.error)?.message ?? shoppingError(query.error)?.message
+  const fetchError = shoppingError(query.error)?.message
+  const reviewError = shoppingError(mutation.error)?.message
+  const error = fetchError ?? reviewError
   useEffect(() => {
-    if (!items.length && returnFocus.current && !returnFocus.current.isConnected) {
+    if (returnFocus.current && !returnFocus.current.isConnected) {
       triggerRef.current?.focus()
       returnFocus.current = null
     }
-  }, [items.length])
+  }, [items.length, reviewError])
   useEffect(() => {
     if (!expanded) return
     const outside = (event: PointerEvent) => {
@@ -63,14 +67,16 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
   const caughtUp = online && !query.isLoading && !!query.currentData && !items.length && !error
   const calendarCount = items.filter((item) => item.source === 'calendar').length
   const status = items.length
-    ? `${items.length} new ${items.length === 1 ? 'update' : 'updates'}${error ? ' · Couldn’t refresh' : !online ? ' · Offline' : ''}`
-    : error
-      ? 'Couldn’t check updates'
-      : !online
-        ? 'Offline'
-        : query.isLoading || !query.currentData
-          ? 'Checking updates…'
-          : 'No new calendar or shopping updates'
+    ? `${items.length} new ${items.length === 1 ? 'update' : 'updates'}${reviewError ? ' · Couldn’t mark reviewed' : fetchError ? ' · Couldn’t refresh' : !online ? ' · Offline' : ''}`
+    : reviewError
+      ? 'Couldn’t mark reviewed'
+      : fetchError
+        ? 'Couldn’t check updates'
+        : !online
+          ? 'Offline'
+          : query.isLoading || !query.currentData
+            ? 'Checking updates…'
+            : 'No new calendar or shopping updates'
   return (
     <section
       ref={rootRef}
@@ -113,20 +119,41 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
             }
           >
             {query.isLoading && <LoadingState label="Checking family updates…" />}
-            {error && (
+            {fetchError && (
               <div role="alert" className="home-recap__error">
-                <p>{error}</p>
+                <p>{fetchError}</p>
                 <button
                   type="button"
                   className="secondary"
                   disabled={query.isFetching || mutation.isLoading}
                   onClick={() => {
-                    mutation.reset()
                     void query.refetch()
                   }}
                 >
                   {query.isFetching ? 'Checking…' : 'Try again'}
                 </button>
+              </div>
+            )}
+            {reviewError && (
+              <div role="alert" className="home-recap__error">
+                <p>Couldn’t mark these updates reviewed. {reviewError}</p>
+                {mutation.originalArgs && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={!online || mutation.isLoading}
+                    onBlur={() => {
+                      returnFocus.current = null
+                    }}
+                    onClick={(event) => {
+                      returnFocus.current =
+                        document.activeElement === event.currentTarget ? event.currentTarget : null
+                      if (mutation.originalArgs) void review(mutation.originalArgs)
+                    }}
+                  >
+                    Try marking reviewed again
+                  </button>
+                )}
               </div>
             )}
             {!online && (

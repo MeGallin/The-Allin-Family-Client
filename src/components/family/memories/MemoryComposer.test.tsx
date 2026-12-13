@@ -99,6 +99,7 @@ describe('clearing selected memory photos', () => {
       },
       expect.any(String),
       undefined,
+      expect.any(Function),
     )
     expect(fetch).not.toHaveBeenCalled()
   })

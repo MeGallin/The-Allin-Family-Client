@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "2.2",
+  "scope": "frontend",
+  "projectKind": "existing",
+  "codyTaskId": "/root/frontend_cody",
+  "stack": {
+    "framework": "React 19.3.1",
+    "language": "TypeScript 7.0.2"
+  },
+  "projectRules": [
+    {
+      "source": "DESIGN.md",
+      "summary": "Approved Nimbus mobile-first system, no first-party inline styles; runtime values only through runtime-styles.ts. Preserve private records, draft guards and 20-second Undo. API excluded; no release operations."
+    }
+  ],
+  "officialGuidance": [
+    {
+      "url": "https://react.dev/reference/eslint-plugin-react-hooks",
+      "checkedOn": "2026-12-13",
+      "version": "React 19.3.1 / eslint-plugin-react-hooks 7.1.1",
+      "appliesTo": "Rules of hooks and complete dependencies; review effects for cleanup and stale owner context."
+    },
+    {
+      "url": "https://eslint.org/docs/latest/use/configure/configuration-files",
+      "checkedOn": "2026-12-13",
+      "version": "ESLint 10.17.0 / Node 22.18.0",
+      "appliesTo": "Flat config enables mandatory hooks errors without warning suppression."
+    },
+    {
+      "url": "https://babeljs.io/docs/babel-eslint-parser",
+      "checkedOn": "2026-12-13",
+      "version": "Babel parser/core 8.1.7",
+      "appliesTo": "Syntax-only TypeScript parsing; installed TypeScript 7 exceeds stable typescript-eslint peer range. tsc owns semantic checks."
+    }
+  ],
+  "architecture": {
+    "modules": [
+      {
+        "id": "composition",
+        "responsibility": "Bootstrap, session shell, store and lazy route composition",
+        "paths": ["src/main.tsx", "src/App.tsx", "src/app"],
+        "importsFrom": ["features", "presentation", "boundaries", "utilities", "theme"]
+      },
+      {
+        "id": "presentation",
+        "responsibility": "Route views, shared UI primitives and cohesive domain controls",
+        "paths": ["src/pages", "src/components"],
+        "importsFrom": ["features", "boundaries", "utilities", "theme", "composition"]
+      },
+      {
+        "id": "features",
+        "responsibility": "Redux slices/listeners, domain hooks, draft guards and delayed removal lifecycle",
+        "paths": ["src/features"],
+        "importsFrom": ["boundaries", "utilities", "theme", "composition", "presentation"]
+      },
+      {
+        "id": "boundaries",
+        "responsibility": "HTTP transport, typed endpoint contracts and RTK query endpoints",
+        "paths": ["src/services", "src/types"],
+        "importsFrom": ["utilities", "features", "composition"]
+      },
+      {
+        "id": "utilities",
+        "responsibility": "Reusable hooks and pure date/search/error helpers",
+        "paths": ["src/hooks", "src/lib"],
+        "importsFrom": ["boundaries", "features", "composition"]
+      },
+      {
+        "id": "theme",
+        "responsibility": "Semantic CSS tokens, shared patterns, bounded computed stylesheet and static assets",
+        "paths": ["src/styles", "src/assets", "src/App.css"],
+        "importsFrom": []
+      }
+    ],
+    "dependencyRules": [
+      "Composition wires store and routes; views consume domain hooks and shared primitives.",
+      "Endpoint modules share shopping-query RTK base and transport; API server remains authoritative.",
+      "Existing utility hooks consume feature selectors; avoid introducing a new store-to-component cycle.",
+      "Tests colocate with owners; src/test owns fixtures only. Build/deployment scripts remain tooling, not imported UI.",
+      "Existing exceptions: endpoint modules import feature action/types for cache updates; feature hooks import app typed dispatch/selectors; DraftProtection imports shared Modal. These are recorded existing coupling, not prescribed layering or new exemption."
+    ],
+    "state": "RTK Query cache owns fetched records; feature slices own filters and transient UI. Component form state owns drafts. Derived counts remain derived; session actions reset private caches on account changes.",
+    "data": "services/*-query.ts maps typed endpoint data. Features own domain workflows; components own unsaved drafts guarded by DraftProtection. Never overwrite drafts on background fetch.",
+    "api": "services/api-client.ts owns cookie/CSRF transport, generation-scoped response cache and cancellation; write-request.ts handles write outcomes. Server checks identity, ownership and permissions; client guards are presentation only.",
+    "components": "components/ui owns Modal, Accordion, HorizontalScroll, controls and loading/error primitives. components/layout owns shell/account navigation; domain folders own domain controls and artwork.",
+    "styles": "styles/index.css imports semantic tokens and common patterns; component CSS stays colocated. No first-party inline styles. runtime-styles.ts is the only computed-rule boundary. Nimbus and approved widget palettes preserved.",
+    "navigation": "FamilyRouter lazy routes use shared error recovery and DraftProtection. Abort signals and session generation prevent stale responses; request-timeout and execute-write model write outcomes; composer retry uncertainty remains an open audited risk; inspect retries for duplicate-write risk."
+  },
+  "rules": [
+    {
+      "id": "F01",
+      "application": "Inspect app composition, service/query ownership and actual feature-to-utility imports; keep bounded repairs within existing owners.",
+      "verification": "review"
+    },
+    {
+      "id": "F02",
+      "application": "Retain RTK Query server snapshots, domain UI slices and local drafts; review account reset and stale response generation.",
+      "verification": "review"
+    },
+    {
+      "id": "F03",
+      "application": "Reuse shared Modal/Accordion/controls and write helpers; keep HomeRecap and AccountMenu cohesive.",
+      "verification": "review"
+    },
+    {
+      "id": "F04",
+      "application": "Lint all TS/TSX hooks with rules-of-hooks/exhaustive-deps as errors; independently inspect effects and cleanup.",
+      "verification": "both"
+    },
+    {
+      "id": "F05",
+      "application": "Inspect api-client abort/session generation, execute-write uncertain outcomes, draft protection and focused navigation recovery.",
+      "verification": "review"
+    },
+    {
+      "id": "F06",
+      "application": "Bind DESIGN.md Nimbus decision; preserve styles/runtime-styles boundary, semantic controls, labels and focus; desktop/narrow populated layout checks remain separate.",
+      "verification": "review"
+    },
+    {
+      "id": "F07",
+      "application": "Prettier source/config checks plus review names and typed props; avoid compressed state/error handling.",
+      "verification": "both"
+    },
+    {
+      "id": "F08",
+      "application": "ESLint flat config and tsc noEmit cover hooks and types; no warning suppression or ignored authored sources.",
+      "verification": "both"
+    },
+    {
+      "id": "F09",
+      "application": "Locked npm dependencies, Vite config and version-aware build-client.mjs own reproducible build; no build bypass or API packaging.",
+      "verification": "both"
+    },
+    {
+      "id": "F10",
+      "application": "Existing Vitest covers observable hooks, controls, flows and inline-style guard; targeted regressions for accepted defects; browser QA separately.",
+      "verification": "review"
+    },
+    {
+      "id": "F11",
+      "application": "Client never supplies authority; preserve HttpOnly session/CSRF, private caches and safe rendering; no credential evidence.",
+      "verification": "review"
+    },
+    {
+      "id": "F12",
+      "application": "Apply current checked React/ESLint/Babel guidance, workspace instructions and DESIGN.md; exclusions limited to Vite-generated dist and evidence artifacts.",
+      "verification": "review"
+    }
+  ],
+  "commands": [
+    {
+      "id": "lint",
+      "category": "lint",
+      "command": "npm run lint",
+      "purpose": "Enforce hooks order/dependencies across source and parse authored tooling",
+      "configuration": ["package.json", "eslint.config.js"],
+      "coversRules": ["F04", "F08"],
+      "capabilities": ["react-hooks"]
+    },
+    {
+      "id": "typecheck",
+      "category": "other",
+      "command": "npm run typecheck",
+      "purpose": "TypeScript strict semantic checks without emitting or advancing build version",
+      "configuration": ["package.json", "tsconfig.json"],
+      "coversRules": ["F08"],
+      "capabilities": []
+    },
+    {
+      "id": "format",
+      "category": "format-check",
+      "command": "npm run format:check",
+      "purpose": "Existing Prettier source and Vite/Vitest configuration check",
+      "configuration": ["package.json", ".prettierrc.json", ".prettierignore"],
+      "coversRules": ["F07"],
+      "capabilities": []
+    },
+    {
+      "id": "build",
+      "category": "build",
+      "command": "npm run build",
+      "purpose": "Canonical version-aware TypeScript/Vite production build; run in disposable identical candidate mirror to preserve original version",
+      "configuration": [
+        "package.json",
+        "vite.config.ts",
+        "scripts/build-client.mjs",
+        "scripts/client-version.mjs"
+      ],
+      "coversRules": ["F09"],
+      "capabilities": [],
+      "executorTaskId": "/root"
+    },
+    {
+      "id": "test",
+      "category": "test",
+      "command": "npm test -- --maxWorkers=2",
+      "purpose": "Client-only Vitest observable regression suite; no API suites",
+      "configuration": ["package.json", "vitest.config.ts", "src/test/setup.ts"],
+      "coversRules": ["F10"],
+      "capabilities": []
+    }
+  ],
+  "tests": {
+    "applicable": true,
+    "reason": "Interactive client state, focus, drafts, async recovery and no-inline-style invariant have meaningful existing client regressions.",
+    "commandIds": ["test"]
+  },
+  "candidate": {
+    "roots": ["src", "public", "scripts"],
+    "configFiles": [
+      "package.json",
+      "package-lock.json",
+      "eslint.config.js",
+      "tsconfig.json",
+      "vite.config.ts",
+      "vitest.config.ts",
+      ".prettierrc.json",
+      ".prettierignore",
+      ".gitignore",
+      ".gitattributes",
+      "index.html",
+      "favicon.svg",
+      ".htaccess",
+      ".env.example",
+      "DESIGN.md"
+    ],
+    "excludedDirectories": [
+      {
+        "path": "dist",
+        "kind": "generated",
+        "reason": "Vite default production outDir; generated only by canonical version-aware client build."
+      }
+    ]
+  },
+  "deviations": []
+}

@@ -5,6 +5,8 @@ import {
   serializableError,
   type ShoppingError,
 } from '../services/shopping-query'
+export type WriteFailureHandler = (error: ShoppingError) => void
+
 type WritePlan<T> = {
   busy: (state: RootState) => boolean
   start: () => void

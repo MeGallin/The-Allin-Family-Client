@@ -91,7 +91,9 @@ it('loads optional flexible jobs and saves exactly once for a completed keyboard
   await screen.findByText('Order saved.')
   expect(writes[0].body.ids).toEqual(['2', '1'])
   expect(writes[0].body.scope).toBe('family')
-  const rows = screen.getAllByRole('listitem')
+  const rows = within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+    'listitem',
+  )
   expect(within(rows[0]).getByRole('button', { name: 'Check cupboard' })).toBeTruthy()
 })
 it('restores the previous order and reports a failed save', async () => {
@@ -102,7 +104,11 @@ it('restores the previous order and reports a failed save', async () => {
   await screen.findByText(/previous order is shown/)
   expect(writes).toHaveLength(1)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
 })
 it('keeps target day optional, makes private scope explicit and protects a draft', async () => {
@@ -205,7 +211,9 @@ it('blocks every move after accepted response loss until a successful GET, inclu
       (screen.getByRole('button', { name: 'Move Wash windows' }) as HTMLButtonElement).disabled,
     ).toBe(false),
   )
-  const rows = screen.getAllByRole('listitem')
+  const rows = within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+    'listitem',
+  )
   expect(within(rows[0]).getByRole('button', { name: 'Check cupboard' })).toBeTruthy()
   fireEvent.keyDown(screen.getByRole('button', { name: 'Move Wash windows' }), { key: 'ArrowDown' })
   await waitFor(() => expect(writes).toHaveLength(3))
@@ -224,7 +232,11 @@ it('keeps boundary no-ops and definitive rejection rollback available without an
   ).toBe(false)
   expect(store!.getState().jobsUi.orderNeedsRefresh.family).toBe(false)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
 })
 
@@ -317,7 +329,11 @@ it('captures on the stable list and persists once after cross-card pointer previ
   pointer(list, 'pointermove', 200, 550)
   expect(writes).toHaveLength(0)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Check cupboard' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Check cupboard' }),
   ).toBeTruthy()
   pointer(list, 'pointerup', 200, 550)
   await screen.findByText('Order saved.')
@@ -328,7 +344,11 @@ it('captures on the stable list and persists once after cross-card pointer previ
   writes.remount()
   await screen.findByRole('button', { name: 'Move Wash windows' })
   expect(
-    within(screen.getAllByRole('listitem')[2]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[2],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
 })
 it('cancels a captured pointer preview without saving and ignores another pointer', async () => {
@@ -345,13 +365,21 @@ it('cancels a captured pointer preview without saving and ignores another pointe
   pointer(grip, 'pointerdown', 69, 155)
   pointer(list, 'pointermove', 200, 550, 8)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
   pointer(list, 'pointermove', 200, 550)
   pointer(list, 'pointercancel', 200, 550)
   expect(screen.getByText('Move cancelled.')).toBeTruthy()
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
   pointer(list, 'pointerup', 200, 550)
   expect(writes).toHaveLength(0)
@@ -361,7 +389,11 @@ it('cancels a captured pointer preview without saving and ignores another pointe
   pointer(list, 'pointerup', 200, 550)
   expect(writes).toHaveLength(0)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
   pointer(grip, 'pointerdown', 69, 155)
   pointer(list, 'pointerup', 69, 155)
@@ -381,14 +413,22 @@ it('rolls back a drag preview if going offline prevents the release from saving'
   pointer(grip, 'pointerdown', 69, 155)
   pointer(list, 'pointermove', 200, 350)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Check cupboard' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Check cupboard' }),
   ).toBeTruthy()
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   fireEvent(window, new Event('offline'))
   pointer(list, 'pointerup', 200, 350)
   expect(writes).toHaveLength(0)
   expect(
-    within(screen.getAllByRole('listitem')[0]).getByRole('button', { name: 'Wash windows' }),
+    within(
+      within(screen.getByRole('list', { name: 'Shared household jobs' })).getAllByRole(
+        'listitem',
+      )[0],
+    ).getByRole('button', { name: 'Wash windows' }),
   ).toBeTruthy()
   expect(screen.getByText(/Move cancelled/)).toBeTruthy()
 })

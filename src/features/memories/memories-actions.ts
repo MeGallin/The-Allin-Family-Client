@@ -1,4 +1,4 @@
-import { executeWrite } from '../../app/execute-write'
+import { executeWrite, type WriteFailureHandler } from '../../app/execute-write'
 import type { AppDispatch, RootState } from '../../app/store'
 import { memoriesApi } from '../../services/memories-query'
 import { changeMemory } from '../../services/memories-api'
@@ -12,7 +12,7 @@ import {
 import type { MemoryAction } from './types'
 
 export const executeMemoryWrite =
-  (action: MemoryAction, body: object, photo?: File) =>
+  (action: MemoryAction, body: object, photo?: File, onFailure?: WriteFailureHandler) =>
   async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean> => {
     return executeWrite(dispatch, getState, {
       busy: (state) => state.memoriesUi.busy,
@@ -44,6 +44,7 @@ export const executeMemoryWrite =
           }),
         ),
       failed: (error) => {
+        onFailure?.(error)
         dispatch(memoryWriteFailed(error))
       },
       finish: () => {

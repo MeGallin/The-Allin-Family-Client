@@ -1,10 +1,10 @@
-import { executeWrite } from '../../app/execute-write'
+import { executeWrite, type WriteFailureHandler } from '../../app/execute-write'
 import type { AppDispatch, RootState } from '../../app/store'
 import { widgetsApi } from '../../services/widgets-query'
 import { widgetWriteStarted, widgetWriteFinished, widgetSaved } from './widgets-ui-slice'
 import type { WidgetWrite } from './types'
 export const executeWidgetWrite =
-  (write: WidgetWrite) =>
+  (write: WidgetWrite, onFailure?: WriteFailureHandler) =>
   async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean> => {
     const ownerId = getState().auth.user?.id
     if (!ownerId) return false
@@ -47,6 +47,7 @@ export const executeWidgetWrite =
             forceRefetch: true,
           }),
         ),
+      failed: onFailure,
       finish: () => {
         dispatch(widgetWriteFinished())
       },

@@ -1,11 +1,11 @@
-import { executeWrite } from '../../app/execute-write'
+import { executeWrite, type WriteFailureHandler } from '../../app/execute-write'
 import type { AppDispatch, RootState } from '../../app/store'
 import { notesApi } from '../../services/notes-query'
 
 import { noteWriteStarted, noteWriteFinished, noteFeedback } from './notes-ui-slice'
 import type { NoteWrite } from './types'
 export const executeNoteWrite =
-  (write: NoteWrite) =>
+  (write: NoteWrite, onFailure?: WriteFailureHandler) =>
   async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean> => {
     const ownerId = getState().auth.user?.id
     if (!ownerId) return false
@@ -38,6 +38,7 @@ export const executeNoteWrite =
           notesApi.endpoints.getNotes.initiate(ownerId, { subscribe: false, forceRefetch: true }),
         ),
 
+      failed: onFailure,
       finish: () => {
         dispatch(noteWriteFinished())
       },

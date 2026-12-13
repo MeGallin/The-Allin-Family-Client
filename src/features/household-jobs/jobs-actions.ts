@@ -1,4 +1,4 @@
-import { executeWrite } from '../../app/execute-write'
+import { executeWrite, type WriteFailureHandler } from '../../app/execute-write'
 import type { AppDispatch, RootState } from '../../app/store'
 import { jobsApi } from '../../services/household-jobs-query'
 import {
@@ -10,7 +10,7 @@ import {
 } from './jobs-ui-slice'
 import type { JobWrite } from './types'
 export const executeJobWrite =
-  (write: JobWrite) =>
+  (write: JobWrite, onFailure?: WriteFailureHandler) =>
   async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean> => {
     const owner = getState().auth.user?.id
     if (!owner) return false
@@ -45,6 +45,7 @@ export const executeJobWrite =
           jobsApi.endpoints.getJobs.initiate(owner, { subscribe: false, forceRefetch: true }),
         ),
       failed: (e) => {
+        onFailure?.(e)
         // A server write may have committed before its response/snapshot failed.
         if (
           write.action === 'reorder' &&

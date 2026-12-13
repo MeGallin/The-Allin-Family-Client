@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import {
@@ -19,9 +19,13 @@ import {
   releaseAdvertImage,
 } from '../../features/advertising/image-cache'
 
+const authFailure = (error: unknown) =>
+  error instanceof ApiError && (error.status === 401 || error.code === 'password_change_required')
+
 export function HomeSpotlight() {
   const dispatch = useAppDispatch()
   const user = useAppSelector((s) => s.auth.user)
+  const userId = user?.id
   const generation = useAppSelector((s) => s.auth.generation)
   const {
     current,
@@ -38,78 +42,78 @@ export function HomeSpotlight() {
   const serial = useRef(0)
   const latestVersion = useRef(-1)
   const navigate = useNavigate()
-  const authFailure = (error: unknown) =>
-    error instanceof ApiError && (error.status === 401 || error.code === 'password_change_required')
-  function safetyFailure(error: unknown, requestId: number, epoch: number) {
-    if (!user || requestId !== serial.current || epoch !== advertImageSessionEpoch()) return
-    setSafetyKnown(false)
-    if (authFailure(error)) {
-      serial.current += 1
-      dispatch(advertAccessFailed(user.id))
-    }
-  }
-  function acceptSafety(
-    snapshot: AdvertSnapshot,
-    abort: AbortController,
-    requestId: number,
-    epoch: number,
-  ) {
-    if (
-      !user ||
-      abort.signal.aborted ||
-      requestId !== serial.current ||
-      epoch !== advertImageSessionEpoch()
-    )
-      return false
-    const version = snapshot.version ?? 0
-    if (version < latestVersion.current) return false
-    latestVersion.current = version
-    dispatch(advertSafetyReceived({ ownerId: user.id, snapshot }))
-    setSafetyKnown(true)
-    return true
-  }
-  async function accept(
-    snapshot: AdvertSnapshot,
-    abort: AbortController,
-    requestId: number,
-    epoch: number,
-  ) {
-    if (!user || !acceptSafety(snapshot, abort, requestId, epoch)) return
-    const version = snapshot.version ?? 0
-    const image = snapshot.enabled ? snapshot.current?.image : null
-    let staged: { key: string; url: string } | null = null
-    try {
-      if (image) {
-        const key = user.id + ':' + generation + ':' + image.id
-        if (!cachedAdvertImage(key)) {
-          const url = await prepareAdvertImage(image.id, abort.signal)
-          staged = { key, url }
-        }
+  const safetyFailure = useCallback(
+    (error: unknown, requestId: number, epoch: number) => {
+      if (!userId || requestId !== serial.current || epoch !== advertImageSessionEpoch()) return
+      setSafetyKnown(false)
+      if (authFailure(error)) {
+        serial.current += 1
+        dispatch(advertAccessFailed(userId))
       }
+    },
+    [dispatch, userId],
+  )
+  const acceptSafety = useCallback(
+    (snapshot: AdvertSnapshot, abort: AbortController, requestId: number, epoch: number) => {
       if (
+        !userId ||
         abort.signal.aborted ||
         requestId !== serial.current ||
-        epoch !== advertImageSessionEpoch() ||
-        version < latestVersion.current
+        epoch !== advertImageSessionEpoch()
       )
-        return
-      if (staged) retainAdvertImage(staged.key, staged.url)
-      dispatch(advertSnapshotReceived({ ownerId: user.id, snapshot }))
-      staged = null
-    } finally {
-      if (staged) {
-        // It was never handed to the displayed publication.
-        if (cachedAdvertImage(staged.key) === staged.url) releaseAdvertImage(staged.key, staged.url)
-        else URL.revokeObjectURL(staged.url)
+        return false
+      const version = snapshot.version ?? 0
+      if (version < latestVersion.current) return false
+      latestVersion.current = version
+      dispatch(advertSafetyReceived({ ownerId: userId, snapshot }))
+      setSafetyKnown(true)
+      return true
+    },
+    [dispatch, userId],
+  )
+  const accept = useCallback(
+    async (snapshot: AdvertSnapshot, abort: AbortController, requestId: number, epoch: number) => {
+      if (!userId || !acceptSafety(snapshot, abort, requestId, epoch)) return
+      const version = snapshot.version ?? 0
+      const image = snapshot.enabled ? snapshot.current?.image : null
+      let staged: { key: string; url: string } | null = null
+      try {
+        if (image) {
+          const key = userId + ':' + generation + ':' + image.id
+          if (!cachedAdvertImage(key)) {
+            const url = await prepareAdvertImage(image.id, abort.signal)
+            staged = { key, url }
+          }
+        }
+        if (
+          abort.signal.aborted ||
+          requestId !== serial.current ||
+          epoch !== advertImageSessionEpoch() ||
+          version < latestVersion.current
+        )
+          return
+        if (staged) retainAdvertImage(staged.key, staged.url)
+        dispatch(advertSnapshotReceived({ ownerId: userId, snapshot }))
+        staged = null
+      } finally {
+        if (staged) {
+          // It was never handed to the displayed publication.
+          if (cachedAdvertImage(staged.key) === staged.url)
+            releaseAdvertImage(staged.key, staged.url)
+          else URL.revokeObjectURL(staged.url)
+        }
       }
-    }
-  }
+    },
+    [acceptSafety, dispatch, userId, generation],
+  )
   useEffect(() => {
     latestVersion.current = observedVersion
+  }, [observedVersion])
+  useEffect(() => {
     setSafetyKnown(false)
     setChecking(false)
     setFeedback('')
-    if (!user) return
+    if (!userId) return
     let stopped = false
     let active: AbortController | null = null
     const refresh = () => {
@@ -155,7 +159,7 @@ export function HomeSpotlight() {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [dispatch, user?.id, generation])
+  }, [userId, generation, accept, safetyFailure])
   useEffect(() => {
     const remaining = current?.validUntil ? current.validUntil * 1000 - Date.now() : null
     if (remaining === null || remaining <= 0) return

@@ -1,3 +1,4 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { memoriesApi } from '../../services/memories-query'
@@ -31,8 +32,8 @@ export function useMemories() {
         }),
       )
     },
-    add: (draft: MemoryDraft, requestKey: string, photo?: File) =>
-      dispatch(executeMemoryWrite('add', { ...draft, requestKey }, photo)),
+    add: (draft: MemoryDraft, requestKey: string, photo?: File, onFailure?: WriteFailureHandler) =>
+      dispatch(executeMemoryWrite('add', { ...draft, requestKey }, photo, onFailure)),
     edit: (memory: FamilyMemory, draft: MemoryDraft, photo?: File) =>
       dispatch(
         executeMemoryWrite('edit', { ...draft, id: memory.id, version: memory.version }, photo),

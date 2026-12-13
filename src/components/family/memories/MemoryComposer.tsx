@@ -1,6 +1,7 @@
+import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useMemories } from '../../../features/memories/useMemories'
-import type { FamilyMemory } from '../../../features/memories/types'
+import type { FamilyMemory, MemoryDraft } from '../../../features/memories/types'
 import { memoryPhotoUrl } from '../../../services/memories-api'
 import { Modal } from '../../ui/Modal'
 import './MemoryComposer.css'
@@ -15,6 +16,9 @@ export default function MemoryComposer({
   onClose: () => void
 }) {
   const { add, edit, pending, error, clearError, memories } = useMemories()
+  const recovery = useCreateRecovery<{ body: MemoryDraft; key: string; photo?: File }>(
+    ({ body, key, photo }, failed) => add(body, key, photo, failed),
+  )
   const [original, setOriginal] = useState(memory)
   const id = useId()
   const [title, setTitle] = useState(memory?.title ?? '')
@@ -31,7 +35,8 @@ export default function MemoryComposer({
   const latest = original ? memories.find((item) => item.id === original.id) : undefined
   const stale = !!original && (!latest || original.version !== latest.version)
   const guard = useDraftGuard(
-    title !== (original?.title ?? '') ||
+    recovery.uncertain ||
+      title !== (original?.title ?? '') ||
       story !== (original?.story ?? '') ||
       photoAlt !== (original?.photoAlt ?? '') ||
       !!image ||
@@ -59,6 +64,10 @@ export default function MemoryComposer({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || stale) return
+    if (recovery.uncertain) {
+      if (await recovery.retry()) guard.complete(onClose)
+      return
+    }
     setValidation('')
     clearError()
     if (!title.trim() || (!story.trim() && !image && (!original?.photoKey || removePhoto))) {
@@ -91,7 +100,7 @@ export default function MemoryComposer({
     }
     const saved = original
       ? await edit(original, draft, image ?? undefined)
-      : await add(draft, addition.current.key, image ?? undefined)
+      : await recovery.run({ body: draft, key: addition.current.key, photo: image ?? undefined })
     if (saved) guard.complete(onClose)
     else focusFailure()
   }
@@ -140,8 +149,18 @@ export default function MemoryComposer({
           }}
         />
       )}
-      <form onSubmit={submit} className="memory-composer" aria-busy={pending}>
-        <fieldset disabled={pending}>
+      {recovery.uncertain && (
+        <p className="note" role="status">
+          Saving could not be confirmed. Retry this save before making further changes.
+        </p>
+      )}
+      <form
+        noValidate={recovery.uncertain}
+        onSubmit={submit}
+        className="memory-composer"
+        aria-busy={pending}
+      >
+        <fieldset disabled={pending || recovery.uncertain}>
           <label htmlFor={id + '-title'}>Give it a title</label>
           <input
             id={id + '-title'}
@@ -246,7 +265,13 @@ export default function MemoryComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale}>
-            {pending ? 'Saving…' : original ? 'Save changes' : 'Share memory'}
+            {pending
+              ? 'Saving…'
+              : recovery.uncertain
+                ? 'Retry this save'
+                : original
+                  ? 'Save changes'
+                  : 'Share memory'}
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel

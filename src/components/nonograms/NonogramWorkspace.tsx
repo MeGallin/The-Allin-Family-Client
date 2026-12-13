@@ -77,7 +77,7 @@ function Board({ initial, game }: { initial: NonogramGame; game: Controller }) {
     [message, setMessage] = useState('')
   const controls = useRef(new Map<number, HTMLButtonElement>()),
     command = useRef<{ signature: string; key: string } | null>(null)
-  const solution = useMemo(() => logicalSolution(initial), [initial.puzzleId])
+  const solution = useMemo(() => logicalSolution(initial), [initial])
   const dirty = nonogramDirty(draft),
     removal = game.removals[base.id],
     stale = game.known && (!game.game || game.game.version !== base.version)

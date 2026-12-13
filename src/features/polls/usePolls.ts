@@ -1,3 +1,4 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { useRemovals } from '../removals/useRemovals'
 import { pollsApi } from '../../services/polls-query'
@@ -25,8 +26,8 @@ export function usePolls() {
         pollsApi.endpoints.getPolls.initiate(undefined, { subscribe: false, forceRefetch: true }),
       )
     },
-    add: (draft: PollDraft, requestKey: string) =>
-      dispatch(executePollWrite({ action: 'add', body: { ...draft, requestKey } })),
+    add: (draft: PollDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
+      dispatch(executePollWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),
     edit: (
       poll: FamilyPollRecord,
       draft: Pick<PollDraft, 'title' | 'detail' | 'closesAt' | 'reopen'>,

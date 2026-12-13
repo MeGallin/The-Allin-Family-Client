@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -55,6 +55,19 @@ function mount(snapshot: JobsSnapshot | Promise<JobsSnapshot>, status = 200) {
     </Provider>,
   )
 }
+async function expectCounts(open: number, planned: number, completed: number) {
+  await waitFor(() => {
+    const summary = within(screen.getByRole('region', { name: 'Household jobs summary' }))
+    for (const [label, count] of [
+      ['Open', open],
+      ['Planned today', planned],
+      ['Done this week', completed],
+    ] as const) {
+      const group = summary.getByText(label, { selector: 'small' }).parentElement!
+      expect(within(group).getByText(String(count), { selector: 'strong' })).toBeTruthy()
+    }
+  })
+}
 it('shows Family-only counts, retained weekly completions and earliest upcoming open target', async () => {
   mount(
     data(
@@ -84,7 +97,7 @@ it('shows Family-only counts, retained weekly completions and earliest upcoming 
       ],
     ),
   )
-  expect(await screen.findByText('3 open · 1 planned today · 2 done this week')).toBeTruthy()
+  await expectCounts(3, 1, 2)
   expect(screen.getByText('Next target: Shared today · 27 Oct')).toBeTruthy()
   expect(screen.queryByText(/Never display private title/)).toBe(null)
   expect(screen.getAllByRole('link')).toHaveLength(1)
@@ -97,7 +110,7 @@ it('keeps flexible and empty states clear without overdue language or private co
   mount(
     data([job('flex'), job('past', { targetDate: '2026-10-20' }), job('mine', { scope: 'mine' })]),
   )
-  expect(await screen.findByText('2 open · 0 planned today · 0 done this week')).toBeTruthy()
+  await expectCounts(2, 0, 0)
   expect(screen.getByText('Flexible planning · No upcoming target day')).toBeTruthy()
   expect(screen.queryByText(/overdue/i)).toBe(null)
 })
@@ -113,7 +126,7 @@ it('excludes reopened occurrences and respects London Monday week boundaries', a
       }),
     ]),
   )
-  expect(await screen.findByText('1 open · 0 planned today · 0 done this week')).toBeTruthy()
+  await expectCounts(1, 0, 0)
 })
 it('does not show misleading zero counts while loading or on failure', async () => {
   let release!: (value: JobsSnapshot) => void
@@ -123,15 +136,15 @@ it('does not show misleading zero counts while loading or on failure', async () 
     }),
   )
   expect(screen.getByText('Loading family jobs…')).toBeTruthy()
-  expect(screen.queryByText(/0 open/)).toBe(null)
+  expect(screen.queryByText('Open', { selector: 'small' })).toBe(null)
   await act(async () => release(data()))
-  expect(await screen.findByText('0 open · 0 planned today · 0 done this week')).toBeTruthy()
+  await expectCounts(0, 0, 0)
   expect(screen.getByText('No open family jobs')).toBeTruthy()
 })
 it('shows failure and retry without misleading private or zero counts', async () => {
   mount(data(), 503)
   expect(await screen.findByText('Jobs summary unavailable')).toBeTruthy()
-  expect(screen.queryByText(/0 open/)).toBe(null)
+  expect(screen.queryByText('Open', { selector: 'small' })).toBe(null)
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   vi.mocked(fetch).mockResolvedValue(jsonResponse(data()))
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))

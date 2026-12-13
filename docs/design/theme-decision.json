@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "decisionType": "ui",
+  "status": "reused",
+  "themeId": "nimbus",
+  "snapshotHash": "cbdf3b42d2312e1546254a91bdc01c01bb360dd922a72ec0d4fe4b39d70a6183",
+  "cataloguesConsidered": [
+    {
+      "sourceId": "personal",
+      "snapshotHash": "cbdf3b42d2312e1546254a91bdc01c01bb360dd922a72ec0d4fe4b39d70a6183",
+      "reason": "Retain the explicitly approved Nimbus adaptation for a familiar household dashboard and shared native controls."
+    },
+    {
+      "sourceId": "open-design",
+      "snapshotHash": "5568a91185520b24446dc32ed9e53b596264708127268d76e9dfb88eb7430ae7",
+      "reason": "Considered Open Design operational dashboard references, preserving approved Nimbus because replacement would change established palette, typography and composition."
+    }
+  ],
+  "designPath": "DESIGN.md",
+  "catalogueReviewedIds": [
+    "aether",
+    "construct",
+    "flowmind",
+    "freelance",
+    "nebula",
+    "nexcore",
+    "nexuscore",
+    "nexusengine",
+    "pattern",
+    "taylor",
+    "premiumstudio",
+    "orbitstudio",
+    "resonance",
+    "retroos",
+    "moodtracker",
+    "pricingmodels",
+    "auramobile",
+    "identity",
+    "terrascape",
+    "creatormarket",
+    "nimbus",
+    "solara",
+    "spaceworkspace",
+    "skeuotoggle",
+    "equinox",
+    "ecotech",
+    "profileonboard",
+    "wanderluxe",
+    "ushape",
+    "taskflow",
+    "globalcommerce",
+    "luminagallery",
+    "luminaonboarding",
+    "verifiedlogin",
+    "cartintegration",
+    "quantumanalytics",
+    "verdantsyntax"
+  ],
+  "context": {
+    "audience": "Family members using their private household dashboard on desktop and mobile",
+    "primaryTasks": [
+      "Scan calendar and household summaries",
+      "Use installed personal or family widgets",
+      "Navigate and manage preferences"
+    ],
+    "density": "Moderate operational density with compact summaries and disclosure for detail",
+    "accessibility": [
+      "Keyboard and touch operation",
+      "Narrow and short viewports with text enlargement",
+      "Readable accent roles and explicit focus/error states"
+    ]
+  },
+  "shortlist": [
+    {
+      "themeId": "nimbus",
+      "reason": "Explicitly approved product identity, compatible source dark preview and native token system"
+    },
+    {
+      "sourceThemeId": "dashboard",
+      "sourceId": "open-design",
+      "reason": "Operational density reference considered, but conflicting source light/dark signals and established brand preservation favour Nimbus"
+    }
+  ],
+  "rationale": "Reuse the existing approved Nimbus product adaptation and correct concrete quality defects within its current reusable components and semantic tokens.",
+  "evidence": [
+    {
+      "kind": "documented",
+      "scope": "library",
+      "path": "sources/nimbus-the-wallet-built-for-everyone-DESIGN.md",
+      "note": "Source typography, spacing and component guidance read with its archived HTML and source quality note"
+    },
+    {
+      "kind": "observed",
+      "scope": "library",
+      "path": "assets/previews/nimbus-the-wallet-built-for-everyone.jpg",
+      "note": "Designer inspected actual dark canvas, cyan emphasis, subdued dividers and clear heading hierarchy"
+    },
+    {
+      "kind": "adapted",
+      "scope": "project",
+      "path": "DESIGN.md",
+      "note": "Existing Allin dark navy surfaces, personal accents, reusable controls, family identity and responsive constraints recorded with explicit evidence limits"
+    }
+  ],
+  "adaptations": [
+    "Retain approved dark navy and personal accent roles",
+    "Use existing self-hosted Inter and CSS token scale",
+    "Preserve calligraphic brand, mascot, widget artwork and established dashboard hierarchy"
+  ],
+  "components": [
+    "Reuse FamilyLayout and FamilyFooter",
+    "Reuse Panel Modal Accordion HorizontalScroll and existing form/collection controls",
+    "Keep static styles in component CSS and validated computed values in runtime-styles boundary"
+  ],
+  "layouts": [
+    "Mobile-first populated layouts with existing gutters",
+    "Approved available desktop width and collapsed navigation",
+    "Named calendar horizontal region without page overflow"
+  ],
+  "states": [
+    "Visible keyboard focus and selected state",
+    "Distinct loading empty failed and stale states",
+    "Draft-preserving validation and recovery",
+    "Reachable dismissal and focus restoration"
+  ],
+  "acceptance": [
+    "Preserve approved visual hierarchy and adjacent behaviour during repairs",
+    "Verify affected desktop narrow short and enlarged-text views",
+    "Independent source review and rendered checks required on final candidate",
+    "No first-party inline presentation and no API changes in this pass"
+  ]
+}

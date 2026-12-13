@@ -1,3 +1,4 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
@@ -34,8 +35,8 @@ export function usePersonalNotes() {
           notesApi.endpoints.getNotes.initiate(ownerId, { subscribe: false, forceRefetch: true }),
         )
     },
-    add: (draft: NoteDraft, requestKey: string) =>
-      dispatch(executeNoteWrite({ action: 'add', body: { ...draft, requestKey } })),
+    add: (draft: NoteDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
+      dispatch(executeNoteWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),
     edit: (note: PersonalNote, draft: NoteDraft) =>
       dispatch(
         executeNoteWrite({

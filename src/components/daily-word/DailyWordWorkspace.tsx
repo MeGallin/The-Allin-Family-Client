@@ -156,6 +156,7 @@ function DailyWordBoard({
     if (latest && latest.day === board.day && !draft && !request.current && !word.pending)
       setBoard(latest)
   }, [latest, board.day, draft, word.pending, unresolved])
+  const refresh = word.refresh
   const clockReceived = useRef({ clock: initial.clock, at: Date.now() })
   useEffect(() => {
     if (latest) clockReceived.current = { clock: latest.clock, at: Date.now() }
@@ -163,8 +164,8 @@ function DailyWordBoard({
   useEffect(() => {
     const { clock, at } = clockReceived.current
     if (now >= at + Date.parse(clock.nextMidnight) - Date.parse(clock.serverTime) && !word.pending)
-      word.refresh()
-  }, [now, word.pending])
+      refresh()
+  }, [now, word.pending, refresh])
   function edit(next: string) {
     if (locked) return
     setDraft(

@@ -36,7 +36,13 @@ export function AccountMenu({ user, onChangePassword, onLogout, loggingOut }: Pr
     if (ref.current) ref.current.open = false
   }
   return (
-    <details className="account-menu" ref={ref}>
+    <details
+      className="account-menu"
+      ref={ref}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) close()
+      }}
+    >
       <summary aria-label={'Account options for ' + user.familyName}>
         <Icon icon={UserRound} className="account-menu__person" />
         <span className="account-menu__name">{user.familyName}</span>

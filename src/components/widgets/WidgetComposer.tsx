@@ -1,3 +1,4 @@
+import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { validateWidget, widgetText } from '../../features/widgets/widget-validation'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
@@ -24,12 +25,18 @@ export default function WidgetComposer({
   onRemoveMeal: (meal: WidgetMeal) => void
 }) {
   const { widgets, add, edit, pending, offline, error, clearError, refresh } = useWidgets()
+  const recovery = useCreateRecovery<{ body: WidgetDraft; key: string }>(({ body, key }, failed) =>
+    add(body, key, failed),
+  )
   const [original, setOriginal] = useState(widget),
     [baseline, setBaseline] = useState(() => fields(widget))
   const [draft, setDraft] = useState(baseline),
     [validation, setValidation] = useState('')
   const [validationField, setValidationField] = useState('')
-  const guard = useDraftGuard(JSON.stringify(draft) !== JSON.stringify(baseline), pending)
+  const guard = useDraftGuard(
+    recovery.uncertain || JSON.stringify(draft) !== JSON.stringify(baseline),
+    pending,
+  )
   const addition = useRef<{ signature: string; key: string } | null>(null)
   const latest = original ? widgets.find((item) => item.id === original.id) : undefined
   const stale = !!original && (!latest || latest.version !== original.version)
@@ -43,6 +50,10 @@ export default function WidgetComposer({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || stale || offline) return
+    if (recovery.uncertain) {
+      if (await recovery.retry()) guard.complete(onSaved)
+      return
+    }
     clearError()
     setValidation('')
     setValidationField('')
@@ -61,7 +72,11 @@ export default function WidgetComposer({
     const signature = JSON.stringify(body)
     if (!addition.current || addition.current.signature !== signature)
       addition.current = { signature, key: crypto.randomUUID() }
-    if (original ? await edit(original, body) : await add(body, addition.current.key))
+    if (
+      original
+        ? await edit(original, body)
+        : await recovery.run({ body, key: addition.current.key })
+    )
       guard.complete(onSaved)
   }
   return (
@@ -95,8 +110,13 @@ export default function WidgetComposer({
           )}
         </div>
       )}
+      {recovery.uncertain && (
+        <p className="note" role="status">
+          Saving could not be confirmed. Retry this save before making further changes.
+        </p>
+      )}
       <form noValidate className="widget-composer" onSubmit={submit} aria-busy={pending}>
-        <fieldset disabled={pending}>
+        <fieldset disabled={pending || recovery.uncertain}>
           <label htmlFor={id + '-title'}>Widget name</label>
           <input
             id={id + '-title'}
@@ -207,7 +227,13 @@ export default function WidgetComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale || offline}>
-            {pending ? 'Saving…' : original ? 'Save choices' : 'Install widget'}
+            {pending
+              ? 'Saving…'
+              : recovery.uncertain
+                ? 'Retry this save'
+                : original
+                  ? 'Save choices'
+                  : 'Install widget'}
           </button>
           <button
             type="button"

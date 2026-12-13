@@ -9,12 +9,13 @@ export function NonogramSync() {
   const game = useNonograms(),
     dispatch = useAppDispatch(),
     { draft, busy, uncertain, error, conflict } = game.ui
+  const { write, offline } = game
   const dirty = nonogramDirty(draft)
   useEffect(() => {
-    if (!dirty || busy || uncertain || error || conflict || game.offline || !draft) return
+    if (!dirty || busy || uncertain || error || conflict || offline || !draft) return
     const timer = window.setTimeout(
       () =>
-        void game.write({
+        void write({
           action: 'save',
           body: {
             id: draft.base.id,
@@ -28,7 +29,7 @@ export function NonogramSync() {
       700,
     )
     return () => window.clearTimeout(timer)
-  }, [draft, busy, uncertain, error, conflict, game.offline, dirty])
+  }, [draft, busy, uncertain, error, conflict, offline, dirty, write])
   useEffect(() => {
     if (!draft || draft.ownerId !== game.ownerId || dirty || busy || uncertain || !game.data) return
     if (game.data.installationVersion > draft.base.version)

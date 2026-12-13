@@ -1,5 +1,5 @@
 import type { AppDispatch, RootState } from '../../app/store'
-import { executeWrite } from '../../app/execute-write'
+import { executeWrite, type WriteFailureHandler } from '../../app/execute-write'
 import { pollsApi } from '../../services/polls-query'
 import { pollWriteStarted, pollWriteFinished, pollFeedback } from './polls-ui-slice'
 import type { PollWrite } from './types'
@@ -11,7 +11,7 @@ const messages = {
   remove: 'Poll removed. Its history has been kept.',
 }
 export const executePollWrite =
-  (write: PollWrite) =>
+  (write: PollWrite, onFailure?: WriteFailureHandler) =>
   async (dispatch: AppDispatch, getState: () => RootState): Promise<boolean> =>
     executeWrite(dispatch, getState, {
       busy: (state) => state.pollsUi.busy,
@@ -42,6 +42,7 @@ export const executePollWrite =
         dispatch(
           pollsApi.endpoints.getPolls.initiate(undefined, { subscribe: false, forceRefetch: true }),
         ),
+      failed: onFailure,
       finish: () => {
         dispatch(pollWriteFinished())
       },

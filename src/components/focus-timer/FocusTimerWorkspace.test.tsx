@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Link, createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { DraftProtectionProvider } from '../../features/drafts/DraftProtection'
@@ -118,7 +118,11 @@ describe('Focus Desk real component controls and recovery', () => {
     expect(screen.getByRole('timer').textContent).toBe('25:00')
     expect(screen.getByText('No recent sessions yet.')).toBeTruthy()
     fireEvent.click(screen.getByText('Your last seven days'))
-    expect(screen.getAllByRole('listitem')).toHaveLength(7)
+    expect(
+      within(
+        screen.getByRole('list', { name: 'Timed focus minutes for each of the last seven days' }),
+      ).getAllByRole('listitem'),
+    ).toHaveLength(7)
     fireEvent.change(minutes(), { target: { value: '180' } })
     expect(screen.getByRole('timer').textContent).toBe('180:00')
     expect(

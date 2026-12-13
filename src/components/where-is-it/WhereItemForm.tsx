@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { useWhereItems } from '../../features/where-is-it/useWhereItems'
 import { wherePhoto, type WhereItem, type WhereWrite } from '../../features/where-is-it/types'
@@ -48,8 +48,9 @@ export function WhereItemForm({
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [photo])
+  const clearInitialError = useEffectEvent(() => api.clearError())
   useEffect(() => {
-    api.clearError()
+    clearInitialError()
   }, []) // A newly opened draft starts with fresh feedback.
   async function submit(event: FormEvent) {
     event.preventDefault()

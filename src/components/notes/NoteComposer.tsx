@@ -1,3 +1,4 @@
+import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { usePersonalNotes } from '../../features/notes/usePersonalNotes'
 import type { NoteDraft, PersonalNote } from '../../features/notes/types'
@@ -21,10 +22,16 @@ export default function NoteComposer({
   onClose: () => void
 }) {
   const { notes, add, edit, pending, error, clearError } = usePersonalNotes()
+  const recovery = useCreateRecovery<{ body: NoteDraft; key: string }>(({ body, key }, failed) =>
+    add(body, key, failed),
+  )
   const [original, setOriginal] = useState(note)
   const [baseline, setBaseline] = useState(() => noteFields(note))
   const [draft, setDraft] = useState(baseline)
-  const guard = useDraftGuard(JSON.stringify(draft) !== JSON.stringify(baseline), pending)
+  const guard = useDraftGuard(
+    recovery.uncertain || JSON.stringify(draft) !== JSON.stringify(baseline),
+    pending,
+  )
   const close = () => guard.close(onClose)
   const addition = useRef<{ signature: string; key: string } | null>(null)
   const failureNotice = useRef<HTMLParagraphElement>(null)
@@ -45,6 +52,10 @@ export default function NoteComposer({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || stale) return
+    if (recovery.uncertain) {
+      if (await recovery.retry()) guard.complete(onClose)
+      return
+    }
     clearError()
     setValidation('')
     const body = {
@@ -62,7 +73,11 @@ export default function NoteComposer({
     const signature = JSON.stringify(body)
     if (!addition.current || addition.current.signature !== signature)
       addition.current = { signature, key: crypto.randomUUID() }
-    if (original ? await edit(original, body) : await add(body, addition.current.key))
+    if (
+      original
+        ? await edit(original, body)
+        : await recovery.run({ body, key: addition.current.key })
+    )
       guard.complete(onClose)
     else requestAnimationFrame(() => failureNotice.current?.focus())
   }
@@ -91,8 +106,18 @@ export default function NoteComposer({
           }}
         />
       )}
-      <form className="note-composer" onSubmit={submit} aria-busy={pending}>
-        <fieldset disabled={pending}>
+      {recovery.uncertain && (
+        <p className="note" role="status">
+          Saving could not be confirmed. Retry this save before making further changes.
+        </p>
+      )}
+      <form
+        noValidate={recovery.uncertain}
+        className="note-composer"
+        onSubmit={submit}
+        aria-busy={pending}
+      >
+        <fieldset disabled={pending || recovery.uncertain}>
           <label htmlFor={id + '-title'}>Title</label>
           <input
             id={id + '-title'}
@@ -158,7 +183,13 @@ export default function NoteComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale}>
-            {pending ? 'Saving…' : original ? 'Save changes' : 'Save note'}
+            {pending
+              ? 'Saving…'
+              : recovery.uncertain
+                ? 'Retry this save'
+                : original
+                  ? 'Save changes'
+                  : 'Save note'}
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel

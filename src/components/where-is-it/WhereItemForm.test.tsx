@@ -48,6 +48,21 @@ const name = () => screen.getByRole('textbox', { name: /Item name/ }) as HTMLInp
 const location = () => screen.getByRole('combobox', { name: /Location/ }) as HTMLInputElement
 
 describe('Where item draft and save recovery', () => {
+  it('clears old feedback on open without erasing a new failure when reset identity changes', () => {
+    mount()
+    const initialReset = slot.current.clearError
+    expect(initialReset).toHaveBeenCalledOnce()
+    const nextReset = vi.fn()
+    slot.current = {
+      ...slot.current,
+      error: 'The save failed. Please retry.',
+      clearError: nextReset,
+    }
+    fireEvent.change(name(), { target: { value: 'Adapter' } })
+    expect(screen.getByText('The save failed. Please retry.')).toBeTruthy()
+    expect(nextReset).not.toHaveBeenCalled()
+    expect(name().value).toBe('Adapter')
+  })
   it('keeps 5xx uncertain attempts immutable and retries exactly the same request', async () => {
     const { save, onClose } = mount()
     fireEvent.change(name(), { target: { value: 'Travel adapter' } })

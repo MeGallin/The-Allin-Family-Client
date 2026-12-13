@@ -9,7 +9,7 @@ import { LoadingState } from '../ui/LoadingState'
 import './DinnerSpinner.css'
 const PublishDinner = lazy(() => import('./PublishDinner'))
 // Keep a saved trial aligned with the pointer when reopening the installation.
-function trialRotation(widget: FamilyWidget, spin?: DinnerSpin) {
+function trialRotation(widget: Pick<FamilyWidget, 'meals'>, spin?: DinnerSpin) {
   const index = widget.meals.findIndex((meal) => meal.id === spin?.mealId)
   return index < 0 ? 0 : (360 - ((index + 0.5) * 360) / widget.meals.length) % 360
 }
@@ -44,7 +44,7 @@ export function DinnerSpinner({
   useEffect(() => {
     if (!running.current) {
       setDisplayed(widget.spins[0])
-      const target = trialRotation(widget, widget.spins[0])
+      const target = trialRotation({ meals: widget.meals }, widget.spins[0])
       setRotation((previous) => Math.floor(previous / 360) * 360 + target)
     }
   }, [widget.spins, widget.meals])

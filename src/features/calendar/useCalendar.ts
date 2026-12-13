@@ -1,3 +1,4 @@
+import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store-hooks'
 import { calendarApi } from '../../services/calendar-query'
@@ -35,11 +36,12 @@ export function useCalendar() {
         }),
       )
     },
-    add: async (draft: EventDraft) => {
+    add: async (draft: EventDraft, requestKey?: string, onFailure?: WriteFailureHandler) => {
       if (store.getState().calendarUi.busy) return false
       const old = store.getState().calendarUi.addition
       if (
         !old ||
+        (requestKey !== undefined && old.requestKey !== requestKey) ||
         old.title !== draft.title ||
         old.startsAt !== draft.startsAt ||
         old.allDay !== draft.allDay ||
@@ -47,9 +49,11 @@ export function useCalendar() {
         old.timeZone !== draft.timeZone ||
         old.detail !== draft.detail
       )
-        dispatch(calendarAdditionPrepared({ ...draft, requestKey: crypto.randomUUID() }))
+        dispatch(
+          calendarAdditionPrepared({ ...draft, requestKey: requestKey ?? crypto.randomUUID() }),
+        )
       const saved = await dispatch(
-        executeCalendarWrite('add', store.getState().calendarUi.addition!),
+        executeCalendarWrite('add', store.getState().calendarUi.addition!, onFailure),
       )
       if (saved) dispatch(calendarAdditionCleared())
       return saved
