@@ -150,6 +150,10 @@
   gap: var(--space-3);
   padding: 0 var(--space-3) var(--space-3);
 }
+.home-dinners__extra:not([hidden]) {
+  display: grid;
+  gap: var(--space-3);
+}
 .home-dinner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

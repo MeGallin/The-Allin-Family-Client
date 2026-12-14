@@ -1,6 +1,7 @@
+import { Spinner } from '../../ui/Spinner'
 import { RemovalNotice } from '../../removals/RemovalNotice'
 import { Link } from 'react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Heart, Pencil } from 'lucide-react'
 import type { FamilyMemory } from '../../../features/memories/types'
 import { useMemories } from '../../../features/memories/useMemories'
@@ -23,6 +24,7 @@ export function MemoryCard({
   headingLevel?: 2 | 3
 }) {
   const { react, pending, clearError, removals } = useMemories()
+  const [reacting, setReacting] = useState(false)
   const removal = removals[memory.id]
   const reactionFocus = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
@@ -74,12 +76,17 @@ export function MemoryCard({
               disabled={pending}
               aria-label={(memory.liked ? 'Remove love from ' : 'Love ') + memory.title}
               aria-pressed={memory.liked}
-              onClick={(event) => {
+              onClick={async (event) => {
                 reactionFocus.current = event.currentTarget
-                void react(memory)
+                setReacting(true)
+                try {
+                  await react(memory)
+                } finally {
+                  setReacting(false)
+                }
               }}
             >
-              <Icon icon={Heart} />
+              {reacting ? <Spinner /> : <Icon icon={Heart} />}
               <span>
                 {memory.liked ? 'Loved' : 'Love this'} · {memory.reactions}
               </span>

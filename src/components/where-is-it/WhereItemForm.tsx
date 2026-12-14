@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { useWhereItems } from '../../features/where-is-it/useWhereItems'
@@ -28,6 +29,10 @@ export function WhereItemForm({
   const [draft, setDraft] = useState(baseline)
   const [photo, setPhoto] = useState<File>()
   const [preview, setPreview] = useState('')
+  const [photoResult, setPhotoResult] = useState<{ src: string; failed: boolean }>()
+  const savedPhoto = original?.photoKey && !draft.removePhoto ? wherePhoto(original) : ''
+  const previewSource = preview || savedPhoto
+  const photoFailed = photoResult?.src === previewSource && photoResult.failed
   const [validation, setValidation] = useState<Record<string, string>>({})
   const [uncertain, setUncertain] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -215,14 +220,22 @@ export function WhereItemForm({
           <p id={id + '-photo-help'} className="note">
             JPG, PNG or WebP · up to 10 MB, 24 megapixels and 8192 pixels per side.
           </p>
-          {(preview || (original?.photoKey && !draft.removePhoto)) && (
-            <img
-              className="where-photo"
-              src={preview || wherePhoto(original!)}
-              alt="Item photo preview"
-              width={640}
-              height={400}
-            />
+          {photoFailed && <p className="note">Photo preview unavailable.</p>}
+          {previewSource && !photoFailed && (
+            <>
+              {!preview && photoResult?.src !== savedPhoto && (
+                <Spinner label="Loading saved item photo…" />
+              )}
+              <img
+                className="where-photo"
+                src={previewSource}
+                alt="Item photo preview"
+                width={640}
+                height={400}
+                onLoad={() => setPhotoResult({ src: previewSource, failed: false })}
+                onError={() => setPhotoResult({ src: previewSource, failed: true })}
+              />
+            </>
           )}
           {(photo || original?.photoKey) && (
             <button
@@ -246,6 +259,7 @@ export function WhereItemForm({
         )}
         <div className="actions">
           <button type="submit" disabled={api.pending || api.offline || (stale && !uncertain)}>
+            {api.pending && <Spinner />}
             {api.pending ? 'Saving…' : uncertain ? 'Retry this save' : 'Save item'}
           </button>
           <button

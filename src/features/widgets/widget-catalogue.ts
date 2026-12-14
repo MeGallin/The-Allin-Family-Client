@@ -2,6 +2,7 @@ import type { FamilyWidget } from './types'
 import { builtinWidgets } from './builtin-widgets'
 
 export type WidgetStoreId =
+  | 'fuel'
   | 'where'
   | 'jobs'
   | 'shopping'
@@ -28,6 +29,16 @@ export type WidgetStoreApp = {
 
 /** Catalogue metadata only; installations and family content remain in their existing sources. */
 export const widgetCatalogue: readonly WidgetStoreApp[] = [
+  {
+    id: 'fuel',
+    title: 'Fuel Prices',
+    subtitle: 'A nearby price, before you go.',
+    category: 'tools',
+    availability: 'available',
+    description:
+      'Compare regular petrol (E10) and standard diesel (B7) near your weather town or a UK postcode. Home can show personal prices and changes for your town. Home fuel settings and comparisons stay on this browser.',
+    previews: ['Compare nearby fuel prices.', 'Search when you need it.'],
+  },
   {
     id: 'jobs',
     title: 'Household Jobs',

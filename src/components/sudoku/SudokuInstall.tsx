@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useState, useRef } from 'react'
 import { Modal } from '../ui/Modal'
 import { useSudoku } from '../../features/sudoku/useSudoku'
@@ -68,6 +69,7 @@ export function SudokuInstall({
           onClick={() => void install()}
           disabled={sudoku.pending || sudoku.offline || !sudoku.known}
         >
+          {sudoku.pending && <Spinner />}
           {sudoku.pending ? 'Preparing your puzzle…' : 'Install personal Sudoku'}
         </button>
         <button type="button" className="secondary" onClick={onClose} disabled={sudoku.pending}>

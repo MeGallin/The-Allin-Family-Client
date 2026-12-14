@@ -23,6 +23,7 @@ export function useWhereItems() {
   const data = query.currentData?.ownerId === ownerId ? query.currentData : undefined
   return {
     items: data?.items ?? [],
+    refreshing: query.isFetching,
     loading: !data && query.isLoading,
     known: !!data,
     pending,

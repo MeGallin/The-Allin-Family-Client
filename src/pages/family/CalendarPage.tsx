@@ -1,3 +1,4 @@
+import { Spinner } from '../../components/ui/Spinner'
 import { useCollectionFilters } from '../../hooks/useCollectionFilters'
 import { useCollectionWindow } from '../../hooks/useCollectionWindow'
 import { CollectionMore } from '../../components/ui/CollectionMore'
@@ -28,6 +29,7 @@ export default function CalendarPage() {
     useCalendar()
   const [editing, setEditing] = useState<FamilyEvent | null>(null)
   const [search, setSearch] = useSearchParams()
+  const selectionOpen = search.has('event') && !editing && search.get('compose') !== 'event'
   const initialDay = validDateInput(search.get('date'))
   const groups = calendarGroups(events, useNow())
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -111,13 +113,20 @@ export default function CalendarPage() {
             <RefreshButton
               label="Refresh calendar"
               disabled={pending || loading}
+              busy={!loading && refreshing && !error && !selectionOpen}
               onClick={refresh}
             />
           </div>
           {error && (
             <p className="error" role="alert">
               {error}{' '}
-              <button type="button" className="button-link" disabled={pending} onClick={refresh}>
+              <button
+                type="button"
+                className="button-link"
+                disabled={pending || refreshing}
+                onClick={refresh}
+              >
+                {!loading && refreshing && !selectionOpen && <Spinner />}
                 Try again
               </button>
             </p>
@@ -178,12 +187,13 @@ export default function CalendarPage() {
           </Panel>
         </aside>
       </div>
-      {search.has('event') && !editing && search.get('compose') !== 'event' && (
+      {selectionOpen && (
         <CalendarEventSelection
           event={readError ? null : selected.event}
           reason={selected.reason}
           unavailable={!!readError}
-          loading={loading || refreshing}
+          loading={loading || (refreshing && !selected.event && !readError)}
+          refreshing={!loading && refreshing && (!!selected.event || !!readError)}
           retryDisabled={pending}
           onRetry={refresh}
           outsideResults={!!selected.event && !selectedInResults}

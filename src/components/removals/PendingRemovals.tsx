@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { LoaderCircle } from 'lucide-react'
+import { Clock3 } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { removalUndone } from '../../features/removals/removals-slice'
 import { REMOVAL_DELAY_MS } from '../../features/removals/removals-slice'
 import { Icon } from '../ui/Icon'
+import { Spinner } from '../ui/Spinner'
 import './PendingRemovals.css'
 const domainLabels: Record<string, string> = {
   whereItems: 'Where Is It?',
@@ -67,7 +68,7 @@ export function PendingRemovals() {
           return (
             <li key={entry.token}>
               <div className="pending-removals__description">
-                <Icon icon={LoaderCircle} className="pending-removals__spinner" />
+                {entry.sending ? <Spinner /> : <Icon icon={Clock3} />}
                 <div>
                   <strong>{entry.item.title}</strong>
                   <span className="note"> · {domainLabels[entry.domain] ?? entry.domain}</span>

@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { RemovalDelayHint } from '../../removals/RemovalDelayHint'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
@@ -289,6 +290,7 @@ export default function EventComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || loading || stale || !draft.title.trim()}>
+            {pending && <Spinner />}
             {pending
               ? 'Saving…'
               : recovery.uncertain

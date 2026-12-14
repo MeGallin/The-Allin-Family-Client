@@ -1,3 +1,4 @@
+import { Spinner } from '../../components/ui/Spinner'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
@@ -16,12 +17,22 @@ import { shoppingSort, shoppingFilter, shoppingView } from '../../features/shopp
 import { useCollectionFilters } from '../../hooks/useCollectionFilters'
 
 export default function ListsPage({ embedded = false }: { embedded?: boolean }) {
-  const { items: shopping, add, pending, loading, error, refresh, feedback } = useShopping()
+  const {
+    items: shopping,
+    add,
+    pending,
+    loading,
+    refreshing,
+    error,
+    refresh,
+    feedback,
+  } = useShopping()
   const { query, sort, filter, setQuery, setSort, setFilter, reset } = useCollectionFilters({
     sort: shoppingSort,
     filter: shoppingFilter,
   })
   const visible = shoppingView(shopping, query, sort, filter)
+  const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [important, setImportant] = useState(false)
   const guard = useDraftGuard(!!title || important, pending && (!!title || important))
@@ -41,12 +52,17 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = title.trim()
-    if (!value) return
-    if (await add(value, important)) {
-      guard.complete(() => {
-        setTitle('')
-        setImportant(false)
-      })
+    if (!value || pending || loading) return
+    setAdding(true)
+    try {
+      if (await add(value, important)) {
+        guard.complete(() => {
+          setTitle('')
+          setImportant(false)
+        })
+      }
+    } finally {
+      setAdding(false)
     }
   }
   return (
@@ -70,7 +86,12 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
           <Panel
             title="Shopping list"
             action={
-              <RefreshButton label="Refresh list" disabled={pending || loading} onClick={refresh} />
+              <RefreshButton
+                label="Refresh list"
+                disabled={pending || loading || refreshing}
+                busy={!loading && refreshing && !error}
+                onClick={refresh}
+              />
             }
           >
             <WidgetHelp>
@@ -126,7 +147,13 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
             {error && shopping.length > 0 && (
               <p className="error" role="alert">
                 {error}{' '}
-                <button type="button" className="button-link" onClick={refresh}>
+                <button
+                  type="button"
+                  className="button-link"
+                  disabled={refreshing}
+                  onClick={refresh}
+                >
+                  {!loading && refreshing && <Spinner />}
                   Try again
                 </button>
               </p>
@@ -145,8 +172,8 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
                   placeholder="e.g. Milk"
                 />
                 <button type="submit" disabled={pending || loading || !title.trim()}>
-                  <Icon icon={Plus} />
-                  {pending ? 'Saving…' : 'Add item'}
+                  {adding ? <Spinner /> : <Icon icon={Plus} />}
+                  {adding ? 'Saving…' : 'Add item'}
                 </button>
               </div>
               <ImportanceOption

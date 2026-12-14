@@ -6,6 +6,7 @@ import type { TownChoice, WeekPreferences } from '../../features/week-context/ty
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { Icon } from '../ui/Icon'
 import { LoadingState } from '../ui/LoadingState'
+import { Spinner } from '../ui/Spinner'
 import './WeekPreferencesForm.css'
 import { useWeekContext } from '../../features/week-context/useWeekContext'
 import { WeekContextStatus } from './WeekContextStatus'
@@ -17,9 +18,9 @@ export function WeekPreferencesForm() {
     <>
       <p className="note">
         Choose your weather town and bank holiday region. These choices follow your account on every
-        device.
+        device. Fuel Prices can also use your weather town.
       </p>
-      {query.isLoading ? (
+      {!query.data && query.isFetching ? (
         <LoadingState label="Loading your preferences…" />
       ) : query.data ? (
         <PreferenceEditor preferences={query.data} />
@@ -32,6 +33,7 @@ export function WeekPreferencesForm() {
         <button
           type="button"
           className="secondary"
+          disabled={query.isFetching}
           onClick={() => {
             void query.refetch()
           }}
@@ -39,10 +41,11 @@ export function WeekPreferencesForm() {
           Reload preferences
         </button>
       )}
+      {query.data && query.isFetching && <Spinner label="Refreshing your preferences" />}
       <div className="week-preferences__source">
         <WeekContextStatus
           data={context.data}
-          loading={context.isLoading}
+          loading={context.isFetching}
           error={context.isError}
           retry={() => {
             void context.refetch()
@@ -134,7 +137,7 @@ function PreferenceEditor({ preferences }: { preferences: WeekPreferences }) {
               void search(term.trim())
             }}
           >
-            <Icon icon={Search} />
+            {results.isFetching ? <Spinner size="xs" /> : <Icon icon={Search} />}
             {results.isFetching ? 'Searching…' : 'Search'}
           </button>
         </div>
@@ -236,7 +239,12 @@ function PreferenceEditor({ preferences }: { preferences: WeekPreferences }) {
           {shoppingError(mutation.error)?.message ?? 'Unable to save your choices.'}
         </p>
       )}
-      <button type="submit" disabled={mutation.isLoading || changedElsewhere || !!term.trim()}>
+      <button
+        type="submit"
+        disabled={mutation.isLoading || changedElsewhere || !!term.trim()}
+        aria-busy={mutation.isLoading}
+      >
+        {mutation.isLoading && <Spinner size="xs" />}{' '}
         {mutation.isLoading ? 'Saving…' : 'Save Week Ahead preferences'}
       </button>
       {!!term.trim() && (

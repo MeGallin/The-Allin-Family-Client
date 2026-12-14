@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { Grid2X2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useAppDispatch } from '../../app/store-hooks'
@@ -50,9 +51,10 @@ export default function NonogramWorkspace({ onInstall }: { onInstall: () => void
           <button
             type="button"
             className="secondary"
-            disabled={game.pending || game.offline}
+            disabled={game.pending || game.offline || game.refreshing}
             onClick={game.refresh}
           >
+            {game.refreshing && <Spinner />}
             Refresh
           </button>
         </div>
@@ -201,6 +203,7 @@ function Board({ initial, game }: { initial: NonogramGame; game: Controller }) {
           <p>Fill the grid using its clues.</p>
         </div>
         <span role="status" className="note">
+          {game.pending && !confirmation && <Spinner />}
           {status}
         </span>
       </header>
@@ -392,6 +395,7 @@ function Board({ initial, game }: { initial: NonogramGame; game: Controller }) {
           </p>
         </div>
       )}
+      {game.refreshing && !refreshing && <Spinner label="Refreshing Nonograms…" />}
       <p role="status">{message}</p>
       <div className="actions">
         <button type="button" className="secondary" disabled={locked || !solution} onClick={check}>
@@ -690,6 +694,7 @@ function Board({ initial, game }: { initial: NonogramGame; game: Controller }) {
                 })
               }
             >
+              {game.pending && <Spinner />}
               Retry pending action
             </button>
           )}
@@ -705,6 +710,7 @@ function Board({ initial, game }: { initial: NonogramGame; game: Controller }) {
               disabled={game.pending || refreshing || game.offline || !!game.ui.uncertain}
               onClick={() => void (confirmation === 'latest' ? latest() : replace())}
             >
+              {(refreshing || (game.pending && !game.ui.uncertain)) && <Spinner />}
               {confirmation === 'latest'
                 ? 'Load latest'
                 : confirmation === 'restart'

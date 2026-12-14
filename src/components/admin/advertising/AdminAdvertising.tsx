@@ -7,8 +7,8 @@ import {
   getAdvertCredentials,
   mutateAdvertising,
 } from '../../../services/advertising-api'
-import { apiUrl } from '../../../services/api-client'
 import { LoadingState } from '../../ui/LoadingState'
+import { Spinner } from '../../ui/Spinner'
 import { AdvertCard } from '../../advertising/AdvertCard'
 import { CopySettings } from './CopySettings'
 import { ScheduleSettings } from './ScheduleSettings'
@@ -16,16 +16,29 @@ import { ModelSettings } from './ModelSettings'
 import { ImageSettings } from './ImageSettings'
 import { BudgetSettings } from './BudgetSettings'
 import { CatalogueSettings } from './CatalogueSettings'
+import { AdvertMetadataExport } from './AdvertMetadataExport'
 import type { EditAdvert } from './Fields'
 import './AdminAdvertising.css'
 
 const timestamp = (value: number | null) =>
   value ? new Date(value * 1000).toLocaleString() : 'Not scheduled'
+type AdvertAction =
+  | 'save-draft'
+  | 'apply'
+  | 'prepare'
+  | 'approve'
+  | 'reject'
+  | 'publish'
+  | 'pause'
+  | 'resume'
+  | 'disable'
+
 export default function AdminAdvertising() {
   const user = useAppSelector((s) => s.auth.user)
   const [snapshot, setSnapshot] = useState<AdvertAdmin | null>(null)
   const [draft, setDraft] = useState<AdvertConfig | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<AdvertAction | 'reload' | 'credentials' | null>(null)
+  const busy = pending !== null
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [credentials, setCredentials] = useState<{
@@ -58,7 +71,7 @@ export default function AdminAdvertising() {
       return copy
     })
   async function reload() {
-    setBusy(true)
+    setPending('reload')
     setError('')
     try {
       const data = await getAdvertAdmin()
@@ -67,12 +80,12 @@ export default function AdminAdvertising() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to reload advertising.')
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
-  async function action(name: string) {
+  async function action(name: AdvertAction) {
     if (!snapshot || !draft || busy) return
-    setBusy(true)
+    setPending(name)
     setError('')
     setFeedback('')
     try {
@@ -115,18 +128,18 @@ export default function AdminAdvertising() {
           ' Your local draft is preserved. Reload to check an uncertain result before retrying.',
       )
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
   async function checkCredentials() {
-    setBusy(true)
+    setPending('credentials')
     setError('')
     try {
       setCredentials((await getAdvertCredentials()).credentials)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to check engine status.')
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
   if (!snapshot || !draft)
@@ -198,21 +211,21 @@ export default function AdminAdvertising() {
             type="button"
             className="secondary"
             disabled={busy}
+            aria-busy={pending === 'credentials'}
             onClick={() => void checkCredentials()}
           >
-            Check engine credentials
+            {pending === 'credentials' && <Spinner size="xs" />} Check engine credentials
           </button>
           <button
             type="button"
             className="secondary"
             disabled={busy}
+            aria-busy={pending === 'reload'}
             onClick={() => guard.close(() => void reload())}
           >
-            Reload settings
+            {pending === 'reload' && <Spinner size="xs" />} Reload settings
           </button>
-          <a href={apiUrl('/admin/advertising/export')} download>
-            Export configuration metadata
-          </a>
+          <AdvertMetadataExport key={user.id} />
         </div>
         <p className="note">
           Export excludes advert bodies, provider keys and machine grants. Host backups may retain
@@ -261,6 +274,7 @@ export default function AdminAdvertising() {
               type="button"
               className="secondary"
               key={name}
+              aria-busy={pending === name}
               disabled={
                 busy ||
                 dirty ||
@@ -273,6 +287,7 @@ export default function AdminAdvertising() {
               }
               onClick={() => void action(name)}
             >
+              {pending === name && <Spinner size="xs" />}{' '}
               {name === 'prepare'
                 ? 'Prepare candidate'
                 : name === 'publish'
@@ -303,18 +318,19 @@ export default function AdminAdvertising() {
           <BudgetSettings draft={draft} edit={edit} />
           <CatalogueSettings draft={draft} edit={edit} />
           <div className="actions">
-            <button type="submit" disabled={!dirty || busy}>
-              Save configuration draft
+            <button type="submit" disabled={!dirty || busy} aria-busy={pending === 'save-draft'}>
+              {pending === 'save-draft' && <Spinner size="xs" />} Save configuration draft
             </button>
             <button
               type="button"
               className="secondary"
+              aria-busy={pending === 'apply'}
               disabled={
                 dirty || busy || JSON.stringify(snapshot.config) === JSON.stringify(snapshot.draft)
               }
               onClick={() => void action('apply')}
             >
-              Apply saved settings
+              {pending === 'apply' && <Spinner size="xs" />} Apply saved settings
             </button>
           </div>
         </fieldset>

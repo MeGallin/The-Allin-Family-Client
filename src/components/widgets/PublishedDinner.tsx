@@ -1,11 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { Spinner } from '../ui/Spinner'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useNow } from '../../hooks/useNow'
 import { familyMeals, mealDecision, mealLabel } from '../../features/widgets/meal-diary'
 import { Check, Clock3, RotateCw, Users, Utensils } from 'lucide-react'
 import { formatMealDate, mealToday } from '../../features/widgets/meal-calendar'
 import { useWidgets } from '../../features/widgets/useWidgets'
-import type { DinnerMember, DinnerPublication, FamilyWidget } from '../../features/widgets/types'
+import type {
+  DinnerMember,
+  DinnerPublication,
+  DinnerResponse,
+  FamilyWidget,
+} from '../../features/widgets/types'
 import { ContentSurface } from '../ui/ContentSurface'
 import { Icon } from '../ui/Icon'
 import { FriendlyTime } from '../ui/FriendlyTime'
@@ -73,6 +79,7 @@ function PublishedMeal({
 }) {
   const { ownerId, pending, offline, respond, recordEaten } = useWidgets()
   const today = mealToday(useNow())
+  const [saving, setSaving] = useState<DinnerResponse | 'eaten' | undefined>()
   const latest = publication
   if (!latest)
     return widget.visibility === 'family' ? (
@@ -91,6 +98,15 @@ function PublishedMeal({
   const { agreed, another, replied, total, awaiting, status } = mealDecision(latest)
   const mine = latest.members.find((member) => member.id === ownerId)?.choice ?? null
   const busy = pending || offline || disabled || widget.visibility !== 'family'
+  async function save(choice: DinnerResponse | 'eaten', meal: DinnerPublication) {
+    setSaving(choice)
+    try {
+      if (choice === 'eaten') await recordEaten(widget, meal, !meal.eatenAt)
+      else await respond(widget, meal, choice)
+    } finally {
+      setSaving(undefined)
+    }
+  }
   const history = widget.publications.filter(
     (item) => !item.current && item.forDate === latest.forDate && item.mealType === latest.mealType,
   )
@@ -144,17 +160,22 @@ function PublishedMeal({
         <Responses members={latest.members} />
       </details>
       {widget.visibility === 'family' ? (
-        <div className="published-dinner__reply" aria-busy={pending}>
-          <p className="eyebrow">{pending ? 'Saving…' : 'Your response'}</p>
+        <div
+          className="published-dinner__reply"
+          aria-busy={saving !== undefined && saving !== 'eaten'}
+        >
+          <p className="eyebrow">
+            {saving !== undefined && saving !== 'eaten' ? 'Saving…' : 'Your response'}
+          </p>
           <div className="actions">
             <button
               type="button"
               className={mine === 'agree' ? '' : 'secondary'}
               aria-pressed={mine === 'agree'}
               disabled={busy || !!latest.eatenAt}
-              onClick={() => void respond(widget, latest, 'agree')}
+              onClick={() => void save('agree', latest)}
             >
-              <Icon icon={Check} />
+              {saving === 'agree' ? <Spinner /> : <Icon icon={Check} />}
               Happy with that
             </button>
             <button
@@ -162,9 +183,9 @@ function PublishedMeal({
               className="secondary"
               aria-pressed={mine === 'another'}
               disabled={busy || !!latest.eatenAt}
-              onClick={() => void respond(widget, latest, 'another')}
+              onClick={() => void save('another', latest)}
             >
-              <Icon icon={RotateCw} />
+              {saving === 'another' ? <Spinner /> : <Icon icon={RotateCw} />}
               Suggest another
             </button>
             {mine && (
@@ -172,8 +193,9 @@ function PublishedMeal({
                 type="button"
                 className="text-button"
                 disabled={busy || !!latest.eatenAt}
-                onClick={() => void respond(widget, latest, null)}
+                onClick={() => void save(null, latest)}
               >
+                {saving === null && <Spinner />}
                 Clear my response
               </button>
             )}
@@ -205,9 +227,13 @@ function PublishedMeal({
             type="button"
             className="secondary"
             disabled={busy}
-            onClick={() => void recordEaten(widget, latest, !latest.eatenAt)}
+            onClick={() => void save('eaten', latest)}
           >
-            <Icon icon={latest.eatenAt ? RotateCw : Utensils} />
+            {saving === 'eaten' ? (
+              <Spinner />
+            ) : (
+              <Icon icon={latest.eatenAt ? RotateCw : Utensils} />
+            )}
             {latest.eatenAt ? 'Correct eaten record' : 'Mark as eaten'}
           </button>
         </div>

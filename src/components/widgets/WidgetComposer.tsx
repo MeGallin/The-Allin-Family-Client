@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { validateWidget, widgetText } from '../../features/widgets/widget-validation'
 import { useId, useRef, useState, type FormEvent } from 'react'
@@ -24,7 +25,8 @@ export default function WidgetComposer({
   onSaved: () => void
   onRemoveMeal: (meal: WidgetMeal) => void
 }) {
-  const { widgets, add, edit, pending, offline, error, clearError, refresh } = useWidgets()
+  const { widgets, add, edit, pending, refreshing, offline, error, clearError, refresh } =
+    useWidgets()
   const recovery = useCreateRecovery<{ body: WidgetDraft; key: string }>(({ body, key }, failed) =>
     add(body, key, failed),
   )
@@ -221,12 +223,19 @@ export default function WidgetComposer({
           </p>
         )}
         {error && (
-          <button type="button" className="text-button" disabled={pending} onClick={refresh}>
+          <button
+            type="button"
+            className="text-button"
+            disabled={pending || refreshing}
+            onClick={refresh}
+          >
+            {refreshing && <Spinner />}
             Check saved changes
           </button>
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale || offline}>
+            {pending && <Spinner />}
             {pending
               ? 'Saving…'
               : recovery.uncertain

@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { lazy, Suspense, useState } from 'react'
 import { Expand } from 'lucide-react'
 import type { FamilyMemory } from '../../../features/memories/types'
@@ -32,7 +33,7 @@ export function MemoryPhoto({ memory, eager = false }: { memory: FamilyMemory; e
         <Suspense
           fallback={
             <p role="status" className="note">
-              Opening photo…
+              <Spinner /> Opening photo…
             </p>
           }
         >

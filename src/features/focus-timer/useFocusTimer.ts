@@ -28,6 +28,7 @@ export function useFocusTimer() {
     installed: !!data?.installed,
     pending: ui.busy,
     feedback: ui.feedback,
+    refreshing: query.isFetching,
     loading: online && !data && (query.isUninitialized || query.isLoading),
     offline: !online,
     failure,
@@ -35,10 +36,10 @@ export function useFocusTimer() {
       ? 'You’re offline. The timer is an estimate; reconnect before changing it.'
       : (failure?.message ?? ''),
     clearError: mutation.reset,
-    refresh: () => {
+    refresh: async () => {
       mutation.reset()
       if (ownerId)
-        void dispatch(
+        await dispatch(
           focusTimerApi.endpoints.getFocusTimer.initiate(ownerId, {
             subscribe: false,
             forceRefetch: true,

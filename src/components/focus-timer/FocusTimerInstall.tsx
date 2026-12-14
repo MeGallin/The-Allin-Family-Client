@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useRef, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { useFocusTimer } from '../../features/focus-timer/useFocusTimer'
@@ -58,6 +59,7 @@ export default function FocusTimerInstall({
             if (result?.receipt?.installed) onInstalled()
           }}
         >
+          {timer.pending && <Spinner />}
           {timer.pending ? 'Installing…' : 'Install personal Focus Timer'}
         </button>
         <button type="button" className="secondary" disabled={timer.pending} onClick={onClose}>

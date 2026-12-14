@@ -19,6 +19,7 @@ function mount(overrides: Partial<Controller> = {}, initial = sudokuGame()) {
       known: true,
       pending: false,
       feedback: '',
+      refreshing: false,
       loading: false,
       offline: false,
       failure: undefined,
@@ -218,6 +219,37 @@ describe('Sudoku board editing, saving and guarded navigation', () => {
     expect(screen.getByText('Unsaved changes \u2014 use Save progress.')).not.toBeNull()
     type('1')
     expect(screen.getByText('Your finish is saved.')).not.toBeNull()
+  })
+  it('marks only the initiating refresh control and retains focus and progress', async () => {
+    const waiting = deferred<void>()
+    const refresh = vi.fn(() => waiting.promise)
+    const view = mount({ refresh })
+    const refreshButton = screen.getByRole('button', { name: 'Refresh saved game' })
+    const refreshSlot = refreshButton.querySelector('.action-indicator')
+    expect(refreshSlot?.querySelector('.ui-icon')).toBeTruthy()
+    view.update({ refreshing: true })
+    expect(refreshButton.querySelector('.spinner')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Refreshing Sudoku…' })).toBeTruthy()
+    view.update({ refreshing: false })
+    type('4')
+    refreshButton.focus()
+    fireEvent.click(refreshButton)
+    view.update({ refreshing: true })
+    expect(refreshButton.querySelector('.action-indicator')).toBe(refreshSlot)
+    expect(refreshSlot?.querySelector('.spinner--md')).toBeTruthy()
+    expect(refreshButton.getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByRole('status', { name: 'Refreshing Sudoku…' })).toBeNull()
+    expect(document.activeElement).toBe(refreshButton)
+    fireEvent.click(refreshButton)
+    expect(refresh).toHaveBeenCalledOnce()
+    await act(async () => {
+      view.update({ refreshing: false, error: 'Synthetic refresh failure' })
+      waiting.resolve()
+    })
+    expect(refreshButton.querySelector('.action-indicator .ui-icon')).toBeTruthy()
+    expect(refreshButton.getAttribute('aria-busy')).toBeNull()
+    expect(document.activeElement).toBe(refreshButton)
+    expect(screen.getByText('Unsaved changes — use Save progress.')).toBeTruthy()
   })
   it('confirms new/restart and keeps the current board when replacement fails', async () => {
     const newGame = vi.fn<Controller['newGame']>(async () => null),

@@ -33,7 +33,7 @@ export type DinnerPublication = {
 }
 export type FamilyWidget = {
   id: string
-  kind: 'dinner-spinner' | 'where-is-it'
+  kind: 'dinner-spinner' | 'where-is-it' | 'fuel-prices'
   title: string
   visibility: 'private' | 'family'
   owner: { id: number; name: string }

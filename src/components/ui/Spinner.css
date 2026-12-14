@@ -1,0 +1,32 @@
+.spinner {
+  --spinner-size: var(--space-4);
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--spinner-size);
+  block-size: var(--spinner-size);
+  vertical-align: middle;
+}
+.spinner--xs {
+  --spinner-size: var(--space-3);
+}
+.spinner--md {
+  --spinner-size: var(--icon-size);
+}
+.spinner--lg {
+  --spinner-size: var(--space-6);
+}
+.spinner > svg {
+  inline-size: 100%;
+  block-size: 100%;
+  animation: spinner-turn var(--motion-loading) linear infinite;
+}
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner > svg {
+    animation: none;
+  }
+}

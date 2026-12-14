@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { Link } from 'react-router'
 import { useRef, useState } from 'react'
 import { useDailyWord } from '../../features/daily-word/useDailyWord'
@@ -19,11 +20,12 @@ export default function DailyWordResults() {
     version: number
     requestKey: string
   } | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const [message, setMessage] = useState('')
   const [unresolved, setUnresolved] = useState(false)
   useDraftGuard(!!retry.current, word.pending)
   const uncertain = !!retry.current && unresolved
-  async function withdraw(day: string) {
+  async function withdraw(day: string, viaRetry = false) {
     const own = word.data?.week.find((item) => item.date === day)
     if (!word.data || !own || word.pending || word.offline) return
     if (!retry.current)
@@ -33,6 +35,7 @@ export default function DailyWordResults() {
         version: word.data.installationVersion,
         requestKey: crypto.randomUUID(),
       }
+    setRetrying(viaRetry)
     setUnresolved(true)
     const result = await word.write('withdraw', retry.current)
     if (result?.failure && result.failure.status > 0 && result.failure.status < 500)
@@ -86,6 +89,8 @@ export default function DailyWordResults() {
       <p>
         Finished results from the last seven London days. Everyone’s words and guesses stay private.
       </p>
+      {word.loading && <Spinner label="Opening your Daily Word status…" />}
+      {word.refreshing && !word.loading && <Spinner label="Refreshing your Daily Word status…" />}
       {query.isLoading && <LoadingState label="Opening shared results…" />}
       {error && (
         <p role="alert" className="error">
@@ -98,7 +103,7 @@ export default function DailyWordResults() {
         </p>
       )}
       {message && <p role="status">{message}</p>}
-      {retry.current && (word.failure || unresolved) && (
+      {retry.current && (!word.pending || retrying) && (word.failure || unresolved) && (
         <div className="dw-notice">
           <p>
             {uncertain
@@ -108,8 +113,9 @@ export default function DailyWordResults() {
           <button
             type="button"
             disabled={word.pending || word.offline}
-            onClick={() => void withdraw(retry.current!.day)}
+            onClick={() => void withdraw(retry.current!.day, true)}
           >
+            {word.pending && retrying && <Spinner />}
             Retry withdrawal
           </button>
           {!uncertain && (
@@ -134,6 +140,7 @@ export default function DailyWordResults() {
         disabled={query.isFetching}
         onClick={() => void query.refetch()}
       >
+        {query.isFetching && !query.isLoading && <Spinner />}
         Refresh results
       </button>
       {query.data &&
@@ -159,6 +166,9 @@ export default function DailyWordResults() {
                       }
                       onClick={() => void withdraw(result.date)}
                     >
+                      {word.pending && !retrying && retry.current?.day === result.date && (
+                        <Spinner />
+                      )}
                       Withdraw my result
                     </button>
                   ) : (

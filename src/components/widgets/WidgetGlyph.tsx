@@ -1,5 +1,6 @@
 import {
   MapPin,
+  Fuel,
   BookHeart,
   CircleHelp,
   Compass,
@@ -13,6 +14,7 @@ import { Icon } from '../ui/Icon'
 import './WidgetGlyph.css'
 
 const icons = {
+  fuel: Fuel,
   where: MapPin,
   shopping: ShoppingBasket,
   polls: Vote,

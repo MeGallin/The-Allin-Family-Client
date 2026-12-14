@@ -4,8 +4,9 @@ import { Link, createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { DraftProtectionProvider } from '../../features/drafts/DraftProtection'
 import type { useDailyWord } from '../../features/daily-word/useDailyWord'
-import type { WordSnapshot } from '../../features/daily-word/types'
+import type { WordSnapshot, WordWriteResult } from '../../features/daily-word/types'
 import { wordSnapshot, wordReceipt } from '../../test/daily-word-fixtures'
+import { deferred } from '../../test/fixtures'
 import DailyWordWorkspace from './DailyWordWorkspace'
 type Controller = ReturnType<typeof useDailyWord>
 const slot = vi.hoisted(() => ({ current: null as unknown as Controller }))
@@ -20,6 +21,7 @@ function mount(overrides: Partial<Controller> = {}, data = wordSnapshot()) {
     installed: true,
     pending: false,
     feedback: '',
+    refreshing: false,
     loading: false,
     offline: false,
     failure: undefined,
@@ -110,11 +112,28 @@ describe('Daily Word board, exact retries and guarded drafts', () => {
         view.update({ data: next, failure: undefined, error: '' })
         return { receipt: wordReceipt(next), failure: null }
       })
-    view.update({ write, refresh: () => view.update({ failure: undefined, error: '' }) })
+    const reading = deferred<void>()
+    view.update({ write, refresh: () => reading.promise })
     type('crane')
     submit()
     await waitFor(() => expect(input().readOnly).toBe(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }))
+    const refreshStatus = screen.getByRole('button', { name: 'Refresh status' })
+    const refreshSlot = refreshStatus.querySelector('.action-indicator')
+    expect(refreshSlot?.querySelector('.ui-icon')).toBeTruthy()
+    refreshStatus.focus()
+    fireEvent.click(refreshStatus)
+    view.update({ refreshing: true, failure: undefined, error: '' })
+    expect(refreshStatus.querySelector('.action-indicator')).toBe(refreshSlot)
+    expect(refreshSlot?.querySelector('.spinner--md')).toBeTruthy()
+    expect(refreshStatus.getAttribute('aria-busy')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Refresh' }).querySelector('.spinner')).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Refreshing Daily Word…' })).toBeNull()
+    expect(document.activeElement).toBe(refreshStatus)
+    await act(async () => {
+      view.update({ refreshing: false })
+      reading.resolve()
+    })
+    expect(refreshStatus.querySelector('.spinner')).toBeNull()
     expect(input().readOnly).toBe(true)
     expect(input().value).toBe('CRANE')
     fireEvent.click(screen.getByRole('button', { name: 'Retry same request' }))
@@ -134,6 +153,72 @@ describe('Daily Word board, exact retries and guarded drafts', () => {
     expect(detailed.classList.contains('sr-only')).toBe(true)
     expect(detailed.textContent).toContain('C: not in the remaining word')
   })
+  it('keeps the pending retry focused and marks only its own control', async () => {
+    const view = mount()
+    const failure = { status: 0, code: '', message: 'Response unconfirmed' }
+    const waiting = deferred<WordWriteResult>()
+    const write = vi
+      .fn<Controller['write']>()
+      .mockImplementationOnce(async () => {
+        view.update({ failure, error: failure.message })
+        return { receipt: null, failure }
+      })
+      .mockImplementationOnce(() => {
+        view.update({ pending: true })
+        return waiting.promise
+      })
+    view.update({ write })
+    type('crane')
+    submit()
+    const retry = await screen.findByRole('button', { name: 'Retry same request' })
+    retry.focus()
+    fireEvent.click(retry)
+    expect(screen.getByRole('button', { name: 'Retry same request' })).toBe(retry)
+    expect(retry.querySelector('.action-indicator .spinner--md')).toBeTruthy()
+    expect(retry.getAttribute('aria-busy')).toBe('true')
+    expect(document.activeElement).toBe(retry)
+    expect(input().closest('form')?.querySelector('.spinner')).toBeNull()
+    fireEvent.click(retry)
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(write.mock.calls[1]).toEqual(write.mock.calls[0])
+    const next = saved()
+    await act(async () => {
+      view.update({ data: next, pending: false, failure: undefined, error: '' })
+      waiting.resolve({ receipt: wordReceipt(next), failure: null })
+    })
+    expect(screen.queryByRole('button', { name: 'Retry same request' })).toBeNull()
+    expect(document.activeElement).toBe(input())
+  })
+  it.each([false, true])(
+    'preserves intentional focus when a definitive word error clears (focus moved: %s)',
+    async (moved) => {
+      const view = mount()
+      const failure = { status: 422, code: '', message: 'Synthetic dictionary rejection' }
+      const reading = deferred<void>()
+      view.update({
+        refresh: () => reading.promise,
+        write: vi.fn(async () => {
+          view.update({ failure, error: failure.message })
+          return { receipt: null, failure }
+        }),
+      })
+      type('crane')
+      submit()
+      const refreshStatus = await screen.findByRole('button', { name: 'Refresh status' })
+      refreshStatus.focus()
+      fireEvent.click(refreshStatus)
+      if (moved) input().focus()
+      await act(async () => {
+        view.update({ failure: undefined, error: '' })
+        reading.resolve()
+      })
+      expect(screen.queryByRole('button', { name: 'Refresh status' })).toBeNull()
+      expect(document.activeElement).toBe(
+        moved ? input() : screen.getByRole('button', { name: 'Refresh' }),
+      )
+      expect(input().value).toBe('CRANE')
+    },
+  )
   it('keeps a typed draft across another-window CAS change until explicit guarded loading', async () => {
     const view = mount()
     type('apple')

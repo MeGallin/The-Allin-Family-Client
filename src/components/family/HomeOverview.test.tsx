@@ -6,7 +6,7 @@ import { createAppStore } from '../../app/store'
 import { clearPrivateState } from '../../app/session-actions'
 import { userReceived } from '../../features/auth/auth-slice'
 import { removalScheduled } from '../../features/removals/removals-slice'
-import { useHomeOverview } from '../../features/family/useHomeOverview'
+import { useHomeOverview, type HomeOverviewEntry } from '../../features/family/useHomeOverview'
 import { widgetsApi } from '../../services/widgets-query'
 import { jobsApi } from '../../services/household-jobs-query'
 import { shoppingApi } from '../../services/shopping-query'
@@ -74,6 +74,42 @@ it('renders reusable linked summaries without requiring family state, preserving
   ).toContain('tool=shopping')
 })
 
+it('renders eight decorative pictograms with fixed multicolour SVG artwork and the meal wheel', () => {
+  const kinds: HomeOverviewEntry['kind'][] = [
+    'where',
+    'plans',
+    'polls',
+    'shopping',
+    'meals',
+    'jobs',
+    'memories',
+  ]
+  render(
+    <MemoryRouter>
+      <HomeOverview
+        entries={kinds.map((kind) => ({ kind, to: '/' + kind, label: kind, count: 1 }))}
+        fuel={{ to: '/my-space?view=widgets&widget=fuel' }}
+      />
+    </MemoryRouter>,
+  )
+
+  const overview = screen.getByRole('navigation', { name: 'Family at a glance' })
+  const links = within(overview).getAllByRole('link')
+  expect(links).toHaveLength(8)
+  const wheel = within(overview).getByRole('link', { name: /meals$/ })
+  expect(wheel.querySelector('[aria-hidden="true"] .icon-dinner-wheel')).toBeTruthy()
+  for (const link of links.filter((link) => link !== wheel)) {
+    const svg = link.querySelector('[aria-hidden="true"] svg[focusable="false"]')
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24')
+    const colours = new Set(
+      Array.from(svg?.querySelectorAll('[fill], [stroke]') ?? []).flatMap((part) =>
+        [part.getAttribute('fill'), part.getAttribute('stroke')].filter(Boolean),
+      ),
+    )
+    expect(colours.size).toBeGreaterThan(1)
+    expect([...colours].every((colour) => colour?.startsWith('#'))).toBe(true)
+  }
+})
 function publication(
   id: string,
   forDate = '2026-10-28',

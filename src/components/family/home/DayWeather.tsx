@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns'
 import type { WeatherDay } from '../../../features/week-context/types'
 import { weatherCondition } from '../../../features/week-context/weather-view'
 import { Modal } from '../../ui/Modal'
+import { Spinner } from '../../ui/Spinner'
 import { Icon } from '../../ui/Icon'
 import { FriendlyTime } from '../../ui/FriendlyTime'
 import './DayWeather.css'
@@ -13,12 +14,14 @@ export function DayWeather({
   updatedAt,
   stale,
   timeZone,
+  refreshing,
 }: {
   day: WeatherDay
   location: string
   updatedAt: string | null
   stale: boolean
   timeZone: string
+  refreshing?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const condition = weatherCondition(day.code)
@@ -27,13 +30,18 @@ export function DayWeather({
       <button
         type="button"
         className="day-weather"
+        aria-busy={refreshing || undefined}
         title={`View forecast · ${format(parseISO(day.date), 'EEEE d MMMM')} · ${condition.label}, high ${day.high}°C, low ${day.low}°C, ${day.rain}% chance of rain${stale ? ' · saved forecast' : ''}`}
         onClick={() => setOpen(true)}
         aria-label={`Forecast for ${format(parseISO(day.date), 'EEEE d MMMM')} in ${location}: ${condition.label}, high ${day.high}°C, low ${day.low}°C, ${day.rain}% chance of rain${stale ? ', saved forecast' : ''}`}
       >
         <span className="day-weather__preview">
           <span className="day-weather__temperatures">
-            <Icon icon={condition.icon} />
+            {refreshing ? (
+              <Spinner label="Refreshing the forecast and bank holidays" />
+            ) : (
+              <Icon icon={condition.icon} />
+            )}
             <strong>{day.high}°</strong>
             <span>{day.low}°</span>
           </span>

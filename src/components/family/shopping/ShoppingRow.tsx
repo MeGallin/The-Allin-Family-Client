@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { useDraftGuard } from '../../../features/drafts/DraftProtection'
 import { DraftConflict } from '../../ui/DraftConflict'
 import { useEffect, useRef, useState } from 'react'
@@ -34,6 +35,7 @@ export function ShoppingRow({
   onEditingChange?: (id: string, item: ShoppingItem | null) => void
 }) {
   const { check, edit, remove, removals } = useShopping()
+  const [saving, setSaving] = useState<'check' | 'edit' | null>(null)
   const [editing, setEditing] = useState<ShoppingItem | null>(null)
   function changeEditing(next: ShoppingItem | null) {
     setEditing(next)
@@ -68,7 +70,12 @@ export function ShoppingRow({
               onChange={async (event) => {
                 const target = event.currentTarget
                 returnFocus.current = target
-                if (await check(item)) focusAfterChange(target)
+                setSaving('check')
+                try {
+                  if (await check(item)) focusAfterChange(target)
+                } finally {
+                  setSaving(null)
+                }
               }}
             />
             <Icon icon={Check} />
@@ -88,6 +95,12 @@ export function ShoppingRow({
               }
             >
               {item.title}
+              {saving === 'check' && (
+                <>
+                  {' '}
+                  <Spinner size="xs" label="Saving the item…" />
+                </>
+              )}
             </span>
             <span className="shopping-row__meta">
               {item.version > 1
@@ -136,9 +149,14 @@ export function ShoppingRow({
             if (disabled || missing || editing.version !== item.version) return
             const target = optionsButton.current
             returnFocus.current = target
-            if (await edit(editing, title.trim(), important)) {
-              guard.complete(() => changeEditing(null))
-              focusAfterChange(target)
+            setSaving('edit')
+            try {
+              if (await edit(editing, title.trim(), important)) {
+                guard.complete(() => changeEditing(null))
+                focusAfterChange(target)
+              }
+            } finally {
+              setSaving(null)
             }
           }}
         >
@@ -177,7 +195,8 @@ export function ShoppingRow({
             <button
               disabled={disabled || missing || !title.trim() || editing.version !== item.version}
             >
-              {disabled ? 'Saving…' : 'Save changes'}
+              {saving === 'edit' && <Spinner />}
+              {saving === 'edit' ? 'Saving…' : 'Save changes'}
             </button>
             <button
               type="button"

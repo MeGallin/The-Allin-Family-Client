@@ -20,6 +20,7 @@ function mount(data = focusSnapshot(), overrides: Partial<Controller> = {}) {
     installed: data.installed,
     pending: false,
     feedback: '',
+    refreshing: false,
     loading: false,
     offline: false,
     failure: undefined,
@@ -177,7 +178,7 @@ describe('Focus Desk real component controls and recovery', () => {
       next = focusSnapshot({ version: 2, session: focusSession() })
     view.update({
       write: vi.fn(async () => writeResult(next)),
-      refresh: () => view.update({ data: next }),
+      refresh: async () => view.update({ data: next }),
     })
     fireEvent.click(screen.getByRole('button', { name: 'Start focus' }))
     await waitFor(() =>
@@ -213,7 +214,7 @@ describe('Focus Desk real component controls and recovery', () => {
         view.update({ data: next, failure: undefined, error: '' })
         return writeResult(next)
       })
-    view.update({ write, refresh: () => view.update({ failure: undefined, error: '' }) })
+    view.update({ write, refresh: async () => view.update({ failure: undefined, error: '' }) })
     fireEvent.click(screen.getByRole('button', { name: 'Start focus' }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Retry same action' })).toBeTruthy(),
@@ -295,6 +296,134 @@ describe('Focus Desk real component controls and recovery', () => {
     expect(screen.getByRole('dialog', { name: 'Reset this session?' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Keep timer' }))
     expect(view.controller.write).not.toHaveBeenCalled()
+  })
+  it('keeps pending Reset in its dialog, then focuses exact retry on failure', async () => {
+    const waiting = deferred<FocusWriteResult>()
+    const failure = { status: 0, code: '', message: 'Synthetic unconfirmed reset' }
+    const view = mount(focusSnapshot({ session: focusSession() }))
+    const completed = focusSnapshot({ version: 2 })
+    const retrying = deferred<FocusWriteResult>()
+    const write = vi
+      .fn<Controller['write']>()
+      .mockImplementationOnce(() => {
+        view.update({ pending: true })
+        return waiting.promise
+      })
+      .mockImplementationOnce(() => {
+        view.update({ pending: true })
+        return retrying.promise
+      })
+    view.update({ write })
+    const reset = screen.getByRole('button', { name: 'Reset' })
+    reset.focus()
+    fireEvent.click(reset)
+    const dialog = screen.getByRole('dialog', { name: 'Reset this session?' })
+    const apply = within(dialog).getByRole('button', { name: 'Reset session' })
+    const applySlot = apply.querySelector('.action-indicator')
+    apply.focus()
+    fireEvent.click(apply)
+    expect(screen.getByRole('dialog', { name: 'Reset this session?' })).toBe(dialog)
+    expect(apply.querySelector('.action-indicator')).toBe(applySlot)
+    expect(applySlot?.querySelector('.spinner--md')).toBeTruthy()
+    expect(apply.getAttribute('aria-busy')).toBe('true')
+    expect(document.activeElement).toBe(apply)
+    expect(
+      (within(dialog).getByRole('button', { name: 'Keep timer' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+    fireEvent.click(apply)
+    expect(write).toHaveBeenCalledOnce()
+    await act(async () => {
+      view.update({ pending: false, failure, error: failure.message })
+      waiting.resolve({ receipt: null, failure })
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const retry = screen.getByRole('button', { name: 'Retry same action' })
+    expect(document.activeElement).toBe(retry)
+    fireEvent.click(retry)
+    expect(retry.querySelector('.spinner')).toBeTruthy()
+    expect(document.activeElement).toBe(retry)
+    expect(reset.querySelector('.spinner')).toBeNull()
+    await act(async () => {
+      view.update({ data: completed, pending: false, failure: undefined, error: '' })
+      retrying.resolve(writeResult(completed))
+    })
+    await waitFor(() =>
+      expect(screen.getByText('Session reset. Its history is kept.')).toBeTruthy(),
+    )
+    expect(write.mock.calls[1]).toEqual(write.mock.calls[0])
+    expect(screen.queryByRole('button', { name: 'Retry same action' })).toBeNull()
+  })
+  it.each([
+    ['Start focus', null],
+    ['Pause', focusSession()],
+    ['Resume', focusSession({ state: 'paused' })],
+    ['Start 5-minute break', focusSession({ state: 'elapsed', elapsedMs: 300000 })],
+    ['Done for now', focusSession({ state: 'elapsed', elapsedMs: 300000 })],
+  ] as const)('marks only %s while its write is pending', async (name, session) => {
+    const waiting = deferred<FocusWriteResult>()
+    const view = mount(focusSnapshot({ session }))
+    const write = vi.fn(() => waiting.promise)
+    view.update({ write })
+    const action = screen.getByRole('button', { name })
+    action.focus()
+    fireEvent.click(action)
+    expect(action.querySelector('.spinner')).toBeTruthy()
+    expect(document.querySelectorAll('.spinner')).toHaveLength(1)
+    expect(document.activeElement).toBe(action)
+    fireEvent.click(action)
+    expect(write).toHaveBeenCalledOnce()
+    const failure = { status: 0, code: '', message: 'Synthetic write failure' }
+    await act(async () => {
+      view.update({ failure, error: failure.message })
+      waiting.resolve({ receipt: null, failure })
+    })
+    expect(action.querySelector('.spinner')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry same action' })).toBeTruthy()
+  })
+  it('marks a manual Refresh on its button and preserves the separate background state', async () => {
+    const waiting = deferred<void>()
+    const refresh = vi.fn(() => waiting.promise)
+    const view = mount(focusSnapshot(), { refresh })
+    const button = screen.getByRole('button', { name: 'Refresh' })
+    view.update({ refreshing: true })
+    expect(button.querySelector('.spinner')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Refreshing the timer…' })).toBeTruthy()
+    view.update({ refreshing: false })
+    button.focus()
+    fireEvent.click(button)
+    view.update({ refreshing: true })
+    expect(button.querySelector('.action-indicator .spinner--md')).toBeTruthy()
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByRole('status', { name: 'Refreshing the timer…' })).toBeNull()
+    expect(document.activeElement).toBe(button)
+    await act(async () => {
+      view.update({ refreshing: false })
+      waiting.resolve()
+    })
+    expect(button.querySelector('.action-indicator .ui-icon')).toBeTruthy()
+    expect(button.getAttribute('aria-busy')).toBeNull()
+    expect(document.activeElement).toBe(button)
+  })
+  it('restores focus when a definitive timer error clears and removes Refresh status', async () => {
+    const failure = { status: 409, code: '', message: 'Synthetic timer conflict' }
+    const reading = deferred<void>()
+    const view = mount(focusSnapshot(), { refresh: () => reading.promise })
+    view.update({
+      write: vi.fn(async () => {
+        view.update({ failure, error: failure.message })
+        return { receipt: null, failure }
+      }),
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Start focus' }))
+    const refreshStatus = await screen.findByRole('button', { name: 'Refresh status' })
+    refreshStatus.focus()
+    fireEvent.click(refreshStatus)
+    await act(async () => {
+      view.update({ failure: undefined, error: '' })
+      reading.resolve()
+    })
+    expect(screen.queryByRole('button', { name: 'Refresh status' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Refresh' }))
   })
   it('reports an at-deadline Pause receipt as elapsed even if the local timer already reached zero', async () => {
     vi.useFakeTimers()

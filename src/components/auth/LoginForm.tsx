@@ -6,6 +6,7 @@ import { messageFor } from '../../lib/errors'
 import { FamilyBrand } from '../brand/FamilyBrand'
 import { CockatielMascot } from '../mascot/CockatielMascot'
 import { PasswordInput } from '../ui/PasswordInput'
+import { Spinner } from '../ui/Spinner'
 import './LoginForm.css'
 
 type LoginFormProps = {
@@ -15,24 +16,31 @@ type LoginFormProps = {
 export function LoginForm({ onSession }: LoginFormProps) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<'sign-in' | 'session' | null>(null)
+  const busy = pending !== null
   const [error, setError] = useState('')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    setPending('sign-in')
     setError('')
     try {
       const session = await signIn(username, password)
       setPassword('')
       onSession(session)
     } catch (failure) {
-      if (failure instanceof ApiError && failure.code === 'csrf_failed') {
-        await getSession().catch(() => undefined)
+      if (failure instanceof ApiError && failure.status === 403 && failure.code === 'csrf_failed') {
+        setPending('session')
+        try {
+          await getSession()
+        } catch (sessionFailure) {
+          setError(messageFor(sessionFailure))
+          return
+        }
       }
       setError(messageFor(failure))
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
@@ -87,8 +95,9 @@ export function LoginForm({ onSession }: LoginFormProps) {
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy}>
-              {busy ? 'Signing in…' : 'Sign in'}
+            <button type="submit" disabled={busy} aria-busy={busy}>
+              {busy && <Spinner size="xs" />}{' '}
+              {pending === 'session' ? 'Checking your session…' : busy ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
           <p className="login-note">Need an account? Ask your family administrator.</p>

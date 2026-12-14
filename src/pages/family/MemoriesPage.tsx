@@ -1,3 +1,4 @@
+import { Spinner } from '../../components/ui/Spinner'
 import { ContentSurface } from '../../components/ui/ContentSurface'
 import { useCollectionWindow } from '../../hooks/useCollectionWindow'
 import { CollectionMore } from '../../components/ui/CollectionMore'
@@ -77,7 +78,12 @@ export default function MemoriesPage() {
                   ? 'Opening the family album…'
                   : `${memories.length} ${memories.length === 1 ? 'memory' : 'memories'}`)}
             </p>
-            <RefreshButton label="Refresh memories" disabled={pending} onClick={refresh} />
+            <RefreshButton
+              label="Refresh memories"
+              disabled={pending || loading}
+              busy={!loading && refreshing && !error}
+              onClick={refresh}
+            />
           </div>
           {error && (
             <p role="alert" className="error">
@@ -89,6 +95,7 @@ export default function MemoriesPage() {
                   onClick={refresh}
                   disabled={pending || refreshing}
                 >
+                  {!loading && refreshing && <Spinner />}
                   Try again
                 </button>
               )}

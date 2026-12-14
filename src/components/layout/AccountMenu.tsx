@@ -3,6 +3,7 @@ import { ChevronDown, Grid2X2, KeyRound, LogOut, ShieldCheck, UserRound } from '
 import { Link } from 'react-router'
 import type { FamilyUser } from '../../types/auth'
 import { Icon } from '../ui/Icon'
+import { Spinner } from '../ui/Spinner'
 import './AccountMenu.css'
 
 type Props = {
@@ -10,9 +11,16 @@ type Props = {
   onChangePassword: () => void
   onLogout: () => void
   loggingOut: boolean
+  syncingProfile?: boolean
 }
 
-export function AccountMenu({ user, onChangePassword, onLogout, loggingOut }: Props) {
+export function AccountMenu({
+  user,
+  onChangePassword,
+  onLogout,
+  loggingOut,
+  syncingProfile,
+}: Props) {
   const ref = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     function outside(event: PointerEvent) {
@@ -44,7 +52,13 @@ export function AccountMenu({ user, onChangePassword, onLogout, loggingOut }: Pr
       }}
     >
       <summary aria-label={'Account options for ' + user.familyName}>
-        <Icon icon={UserRound} className="account-menu__person" />
+        {loggingOut ? (
+          <Spinner label="Signing out" />
+        ) : syncingProfile ? (
+          <Spinner label="Updating your profile" />
+        ) : (
+          <Icon icon={UserRound} className="account-menu__person" />
+        )}
         <span className="account-menu__name">{user.familyName}</span>
         <Icon icon={ChevronDown} className="account-menu__chevron" />
       </summary>

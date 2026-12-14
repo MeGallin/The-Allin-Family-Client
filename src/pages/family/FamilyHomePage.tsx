@@ -1,4 +1,5 @@
 import { useHashTarget } from '../../hooks/useHashTarget'
+import { useHomeFuel } from '../../features/fuel-prices/useHomeFuel'
 import { useFamilyData } from '../../features/family/useFamilyData'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { CurrentClock } from '../../components/ui/current-clock/CurrentClock'
@@ -12,6 +13,7 @@ import './FamilyHomePage.css'
 
 export default function FamilyHomePage() {
   const { user } = useFamilyData()
+  const fuel = useHomeFuel(user.id)
   const firstName = user.familyName
   useHashTarget()
   return (
@@ -21,9 +23,14 @@ export default function FamilyHomePage() {
         description={'Hello, ' + firstName + '. Make room for what matters.'}
         action={<CurrentClock ownerId={user.id} />}
       />
-      <HomeRecap key={user.id} ownerId={user.id} />
+      <HomeRecap key={user.id} ownerId={user.id} fuel={fuel.recap} />
       <div className="family-home-grid">
-        <WeekPlanner diarySpotlight={<HomeSpotlight />} />
+        <WeekPlanner
+          diarySpotlight={<HomeSpotlight />}
+          fuel={fuel.overview}
+          calendarFuel={fuel.calendar}
+          calendarFuelBusy={fuel.calendarBusy}
+        />
         <HomePriorities>
           <HomeJobsSummary />
           <HomeDestinations name={firstName} />

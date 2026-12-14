@@ -4,6 +4,7 @@ import type { FamilySession } from './types/auth'
 import { messageFor } from './lib/errors'
 import { LoginForm } from './components/auth/LoginForm'
 import { LoadingState } from './components/ui/LoadingState'
+import { Spinner } from './components/ui/Spinner'
 import { FamilyBrand } from './components/brand/FamilyBrand'
 import { FamilyFooter } from './components/brand/FamilyFooter'
 import './App.css'
@@ -133,8 +134,14 @@ export default function App() {
             <p>
               Signed in as <strong>{user.familyName}</strong>
             </p>
-            <button type="button" className="secondary" onClick={logout} disabled={loggingOut}>
-              {loggingOut ? 'Signing out…' : 'Sign out'}
+            <button
+              type="button"
+              className="secondary"
+              onClick={logout}
+              disabled={loggingOut}
+              aria-busy={loggingOut}
+            >
+              {loggingOut && <Spinner size="xs" />} {loggingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
           {error && (

@@ -158,3 +158,55 @@ describe('Home published dinners', () => {
     expect(link.textContent).not.toContain('View & respond')
   })
 })
+
+it('reveals every upcoming published choice in place and links to the specific source', () => {
+  state.widgets = Array.from({ length: 6 }, (_, index) => {
+    const entry = widget(String(index + 1))
+    entry.publications[0].forDate = '2026-10-' + (24 + index)
+    return entry
+  })
+  show()
+  const source = screen.getByRole('link', { name: /Open published meal/ })
+  expect(source.getAttribute('href')).toBe('/my-space?view=family&widget=1&meal=p1')
+  expect(screen.queryByRole('link', { name: /Published pasta 6/ })).toBeNull()
+  const view = screen.getByRole('button', { name: 'View all 6 published meal choices' })
+  expect(view.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(view)
+  expect(view.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByRole('link', { name: /Published pasta 6/ }).getAttribute('href')).toBe(
+    '/my-space?view=family&widget=6&meal=p6',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Show fewer meal choices' }))
+  expect(screen.queryByRole('link', { name: /Published pasta 6/ })).toBeNull()
+})
+
+it('uses the recent diary meal, then a visible shared Dinner Spinner, then the Store when none exists', () => {
+  const recent = widget('recent')
+  recent.publications[0].forDate = '2026-10-23'
+  state.widgets = [widget('wheel', { publications: [] }), recent]
+  const view = show()
+  expect(screen.getByRole('link', { name: /Open published meal/ }).getAttribute('href')).toBe(
+    '/my-space?view=family&widget=recent&meal=precent',
+  )
+  state.widgets = [
+    widget('personal', { visibility: 'private' }),
+    widget('wheel', { publications: [] }),
+  ]
+  view.rerender(
+    <MemoryRouter>
+      <HomeDinnerSummary />
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole('link', { name: 'Open Dinner Spinner' }).getAttribute('href')).toBe(
+    '/my-space?view=family&widget=wheel',
+  )
+  state.widgets = [widget('hidden', { hidden: true })]
+  view.rerender(
+    <MemoryRouter>
+      <HomeDinnerSummary />
+    </MemoryRouter>,
+  )
+  expect(
+    screen.getByRole('link', { name: 'Find Dinner Spinner in the Store' }).getAttribute('href'),
+  ).toBe('/my-space?view=library')
+})

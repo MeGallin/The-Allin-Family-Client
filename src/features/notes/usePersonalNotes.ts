@@ -1,5 +1,6 @@
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
+import { useOnline } from '../../hooks/useOnline'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { notesApi } from '../../services/notes-query'
@@ -11,29 +12,35 @@ export function usePersonalNotes() {
   const dispatch = useAppDispatch()
   const ownerId = useAppSelector((state) => state.auth.user?.id)
   const ui = useAppSelector((state) => state.notesUi)
+  const online = useOnline()
   const live = useLiveQueryOptions('/notes', ui.busy)
-  const query = notesApi.useGetNotesQuery(ownerId ?? 0, {
+  const endpoint = notesApi.endpoints.getNotes
+  endpoint.useQuerySubscription(ownerId ?? 0, {
     ...live,
     skip: !ownerId || live.skip,
   })
+  const query = endpoint.useQueryState(ownerId ?? 0, { skip: !ownerId })
   const [, mutation] = notesApi.useChangeNoteMutation({ fixedCacheKey: 'private-note-write' })
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
   const data = query.data?.ownerId === ownerId ? query.data : undefined
   return {
     notes: data?.notes ?? [],
     activity: data?.activity ?? [],
-    loading: !data && (query.isUninitialized || query.isLoading),
+    loading: online && !data && (query.isFetching || (!live.skip && query.isUninitialized)),
+    fetching: online && query.isFetching,
+    offline: !online,
+    hasSnapshot: Boolean(data),
     pending: ui.busy,
     feedback: ui.feedback,
     failure,
     error: failure?.message ?? '',
     clearError: mutation.reset,
     refresh: () => {
+      if (!ownerId || !online || query.isFetching || ui.busy) return
       mutation.reset()
-      if (ownerId)
-        void dispatch(
-          notesApi.endpoints.getNotes.initiate(ownerId, { subscribe: false, forceRefetch: true }),
-        )
+      void dispatch(
+        notesApi.endpoints.getNotes.initiate(ownerId, { subscribe: false, forceRefetch: true }),
+      )
     },
     add: (draft: NoteDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
       dispatch(executeNoteWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),

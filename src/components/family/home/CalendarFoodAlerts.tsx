@@ -9,10 +9,14 @@ const FoodAlerts = lazy(() =>
   import('../alerts/FoodAlerts').then((module) => ({ default: module.FoodAlerts })),
 )
 
-export function useFoodCalendarIndicator(): CalendarIndicator | null {
-  const { data, isLoading, isError } = useFoodAlerts()
+export function useFoodCalendarIndicatorStatus(): {
+  indicator: CalendarIndicator | null
+  refreshing: boolean
+} {
+  const { data, isLoading, isError, isFetching } = useFoodAlerts()
+  const refreshing = !!isFetching
   const { alerts, unavailable, stale } = foodAlertView(data, isError, useNow())
-  if (isLoading || (!unavailable && alerts.length === 0)) return null
+  if (isLoading || (!unavailable && alerts.length === 0)) return { indicator: null, refreshing }
   const counts = alerts.reduce(
     (result, alert) => {
       result[alert.kind]++
@@ -33,21 +37,32 @@ export function useFoodCalendarIndicator(): CalendarIndicator | null {
     (summary || 'Check the latest FSA advice') +
     (stale ? ' · updates delayed' : unavailable ? ' · updates unavailable' : '')
   return {
-    id: 'food',
-    label: alerts.length ? 'Food ' + alerts.length : 'Food !',
-    compactLabel: String(alerts.length || '!'),
-    accessibleLabel: 'Latest food alerts: ' + description + '. Read the FSA notices.',
-    description,
-    source: 'FSA food alerts',
-    icon: ShieldAlert,
-    tone: alerts.length ? 'error' : 'muted',
-    priority: 4,
-    dialogTitle: 'Latest food alerts',
-    details: () => <FoodAlerts />,
+    refreshing,
+    indicator: {
+      id: 'food',
+      label: alerts.length ? 'Food ' + alerts.length : 'Food !',
+      compactLabel: String(alerts.length || '!'),
+      accessibleLabel: 'Latest food alerts: ' + description + '. Read the FSA notices.',
+      description,
+      source: 'FSA food alerts',
+      icon: ShieldAlert,
+      tone: alerts.length ? 'error' : 'muted',
+      priority: 4,
+      dialogTitle: 'Latest food alerts',
+      details: () => <FoodAlerts />,
+    },
   }
 }
 
 export function CalendarFoodAlerts() {
-  const indicator = useFoodCalendarIndicator()
-  return indicator ? <IndicatorStrip indicators={[indicator]} dayLabel="today" /> : null
+  const { indicator, refreshing } = useFoodCalendarIndicatorStatus()
+  if (indicator)
+    return <IndicatorStrip indicators={[{ ...indicator, refreshing }]} dayLabel="today" />
+  return refreshing ? (
+    <IndicatorStrip
+      indicators={[]}
+      pending={[{ id: 'food', label: 'Food', status: 'Checking food alerts' }]}
+      dayLabel="today"
+    />
+  ) : null
 }

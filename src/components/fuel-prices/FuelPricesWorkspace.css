@@ -1,0 +1,214 @@
+.fuel-prices {
+  display: grid;
+  container-type: inline-size;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.fuel-prices__heading,
+.fuel-prices__applied,
+.fuel-prices__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.fuel-prices__heading h2 {
+  font-size: var(--text-lg);
+}
+.fuel-prices__help summary,
+.fuel-prices__estimate summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  min-height: var(--control-min-height);
+  align-content: center;
+}
+.fuel-prices__applied,
+.fuel-prices__form {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-muted);
+  padding: var(--space-3);
+}
+.fuel-prices__applied {
+  justify-content: space-between;
+}
+.fuel-prices__applied p,
+.fuel-prices__form > label,
+.fuel-prices__estimate label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.fuel-prices__form[hidden] {
+  display: none;
+}
+.fuel-prices__form:not([hidden]) {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+}
+.fuel-prices__grade {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.fuel-prices__grade legend {
+  margin-bottom: var(--space-1);
+}
+.fuel-prices__grade > div {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.fuel-prices__grade label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-min-height);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2);
+  cursor: pointer;
+}
+.fuel-prices__grade label:has(:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.fuel-prices__grade input {
+  width: auto;
+  min-height: auto;
+  accent-color: var(--color-accent);
+}
+.fuel-prices__comparison,
+.fuel-prices__results {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.fuel-prices__stats,
+.fuel-prices__pair {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.fuel-prices__stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.fuel-prices__pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fuel-prices__stats > div,
+.fuel-prices__price {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.fuel-prices__price[data-selected] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.fuel-prices__stats dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+.fuel-prices__stats dd,
+.fuel-prices__price strong {
+  display: grid;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-display);
+  font-variant-numeric: tabular-nums;
+}
+.fuel-prices__stats small,
+.fuel-prices__price small {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: normal;
+}
+.fuel-prices__estimate input {
+  max-inline-size: 10rem;
+}
+.fuel-prices__results {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.fuel-prices__results li {
+  display: grid;
+  gap: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+}
+.fuel-prices__station {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.fuel-prices__station h3 {
+  font-size: var(--text-md);
+}
+.fuel-prices__directions {
+  min-height: var(--control-min-height);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.fuel-prices__comparison > button {
+  justify-self: start;
+}
+@container (min-width: 34rem) {
+  .fuel-prices__form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fuel-prices__actions {
+    grid-column: 1 / -1;
+  }
+  .fuel-prices__stats dd,
+  .fuel-prices__price strong {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1);
+  }
+}
+@container (min-width: 46rem) {
+  .fuel-prices__form {
+    grid-template-columns:
+      minmax(8rem, 1fr) minmax(13rem, 1.35fr) minmax(5rem, 0.65fr) minmax(8rem, 1fr)
+      auto;
+  }
+  .fuel-prices__actions {
+    grid-column: auto;
+  }
+  .fuel-prices__actions:has(> :nth-child(2)) {
+    grid-column: 1 / -1;
+  }
+  .fuel-prices__results li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.fuel-prices__location,
+.fuel-prices__location > label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.fuel-prices__settings:not([hidden]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.fuel-prices__settings > p {
+  grid-column: 1 / -1;
+}

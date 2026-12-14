@@ -10,6 +10,8 @@ import { Icon } from '../ui/Icon'
 import { AccountMenu } from './AccountMenu'
 import { FamilyNavigation } from './FamilyNavigation'
 import { LoadingState } from '../ui/LoadingState'
+import { Spinner } from '../ui/Spinner'
+import { profileApi } from '../../services/profile-query'
 import { PageErrorBoundary } from '../ui/PageErrorBoundary'
 import { PendingRemovals } from '../removals/PendingRemovals'
 import { FamilyBrand } from '../brand/FamilyBrand'
@@ -28,6 +30,9 @@ type Props = {
 }
 
 export function FamilyLayout({ user, onChangePassword, onLogout, loggingOut, error }: Props) {
+  const { isFetching: syncingProfile } = profileApi.endpoints.getProfile.useQueryState(undefined, {
+    selectFromResult: ({ isFetching }) => ({ isFetching }),
+  })
   const nonogram = useAppSelector((state) => state.nonogramUi)
   const dispatch = useAppDispatch()
   const [accountTransition, setAccountTransition] = useState<'password' | 'logout' | null>(null)
@@ -80,7 +85,8 @@ export function FamilyLayout({ user, onChangePassword, onLogout, loggingOut, err
     >
       {accountTransition && (
         <Modal title="Unsaved puzzle marks" onClose={() => setAccountTransition(null)}>
-          <p>
+          <p role="status">
+            {nonogram.busy && <Spinner size="xs" />}{' '}
             {nonogram.busy
               ? 'Wait for your Nonograms save to finish before continuing.'
               : 'Your Nonograms marks have not all been saved. Keep your puzzle to retry saving, or discard any unsaved marks to continue.'}
@@ -150,6 +156,7 @@ export function FamilyLayout({ user, onChangePassword, onLogout, loggingOut, err
             onChangePassword={() => requestAccountTransition('password')}
             onLogout={() => requestAccountTransition('logout')}
             loggingOut={loggingOut}
+            syncingProfile={syncingProfile}
           />
         </header>
         <main id="family-content" className="family-layout__content" tabIndex={-1}>

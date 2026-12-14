@@ -1,7 +1,8 @@
+import { Spinner } from '../../ui/Spinner'
 import { useNow } from '../../../hooks/useNow'
 import { formatPollDeadline, isPollClosed } from '../../../features/polls/poll-deadline'
 import { PollTimeRemaining } from './PollTimeRemaining'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { pollActionPath } from '../../../features/polls/poll-links'
 import { useAppSelector } from '../../../app/store-hooks'
@@ -12,6 +13,7 @@ import { RemovalNotice } from '../../removals/RemovalNotice'
 import './PollCard.css'
 export function PollCard({ poll }: { poll: FamilyPollRecord }) {
   const { vote, close, pending, removals, clearError } = usePolls()
+  const [saving, setSaving] = useState<{ optionId: string | null } | 'close' | null>(null)
   const user = useAppSelector((state) => state.auth.user)
   const location = useLocation()
   const group = useId()
@@ -68,11 +70,19 @@ export function PollCard({ poll }: { poll: FamilyPollRecord }) {
                   checked={poll.ownOptionId === option.id}
                   onChange={async (event) => {
                     const input = event.currentTarget
-                    await vote(poll, option.id)
+                    setSaving({ optionId: option.id })
+                    try {
+                      await vote(poll, option.id)
+                    } finally {
+                      setSaving(null)
+                    }
                     if (input.isConnected) input.focus()
                   }}
                 />
                 <span>{option.label}</span>
+                {saving && saving !== 'close' && saving.optionId === option.id && (
+                  <Spinner size="xs" label="Saving your vote…" />
+                )}
               </span>
               <span className="poll-card__count">
                 {option.votes} {option.votes === 1 ? 'vote' : 'votes'} ({percentage}%){' '}
@@ -106,7 +116,12 @@ export function PollCard({ poll }: { poll: FamilyPollRecord }) {
           onClick={async (event) => {
             const button = event.currentTarget
             const card = button.closest('article')
-            await vote(poll, null)
+            setSaving({ optionId: null })
+            try {
+              await vote(poll, null)
+            } finally {
+              setSaving(null)
+            }
             if (button.isConnected) button.focus()
             else if (card?.isConnected) {
               const target =
@@ -116,6 +131,7 @@ export function PollCard({ poll }: { poll: FamilyPollRecord }) {
             }
           }}
         >
+          {saving && saving !== 'close' && saving.optionId === null && <Spinner />}
           Withdraw my vote
         </button>
       )}
@@ -151,12 +167,18 @@ export function PollCard({ poll }: { poll: FamilyPollRecord }) {
               type="button"
               onClick={async (event) => {
                 const button = event.currentTarget
-                if (await close(poll)) {
-                  if (button.isConnected) button.focus()
-                  else document.getElementById('family-content')?.focus()
+                setSaving('close')
+                try {
+                  if (await close(poll)) {
+                    if (button.isConnected) button.focus()
+                    else document.getElementById('family-content')?.focus()
+                  }
+                } finally {
+                  setSaving(null)
                 }
               }}
             >
+              {saving === 'close' && <Spinner />}
               Close voting
             </button>
           )}

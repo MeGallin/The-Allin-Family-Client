@@ -33,10 +33,9 @@
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
-.pending-removals__spinner {
+.pending-removals__description > :is(.spinner, .ui-icon) {
   color: var(--color-accent);
   flex-shrink: 0;
-  animation: pending-removal-spin var(--motion-loading, 900ms) linear infinite;
 }
 .pending-removals__progress {
   appearance: none;
@@ -65,15 +64,5 @@
   }
   .pending-removals__progress {
     grid-column: 1 / -1;
-  }
-}
-@keyframes pending-removal-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pending-removals__spinner {
-    animation: none;
   }
 }

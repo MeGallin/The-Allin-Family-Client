@@ -1,3 +1,6 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
+import { ActionIndicator } from '../ui/ActionIndicator'
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Pencil, Pause, Play, Undo2, Redo2, Eraser, Save, RefreshCw, Trash2 } from 'lucide-react'
 import { useSudoku } from '../../features/sudoku/useSudoku'
@@ -54,6 +57,10 @@ export function SudokuBoard({
     complete = !progress.entries.includes('0') && bad.size === 0,
     recordedComplete = !!baseline.completedAt && progress.entries === baseline.entries
   const locked = sudoku.pending || !!removal
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'workspace'>(
+    sudoku.refresh,
+    locked || sudoku.offline || sudoku.refreshing,
+  )
   function accept(game: SudokuGame, reset = true) {
     setBaseline(game)
     setProgress(progressOf(game))
@@ -173,10 +180,11 @@ export function SudokuBoard({
           onClick={() => void save()}
           disabled={!dirty || locked || stale || sudoku.offline}
         >
-          <Icon icon={Save} />
-          {sudoku.pending ? 'Saving…' : 'Save progress'}
+          {sudoku.pending && !confirmation ? <Spinner /> : <Icon icon={Save} />}
+          {sudoku.pending && !confirmation ? 'Saving…' : 'Save progress'}
         </button>
       </header>
+      {sudoku.refreshing && !refreshingFrom && <Spinner label="Refreshing Sudoku…" />}
       <p className="sudoku-board__status" role="status">
         {dirty
           ? 'Unsaved changes — use Save progress.'
@@ -528,10 +536,12 @@ export function SudokuBoard({
           <button
             type="button"
             className="secondary"
-            onClick={sudoku.refresh}
-            disabled={locked || sudoku.offline}
+            onClick={() => void refreshFrom('workspace')}
+            disabled={!refreshingFrom && (locked || sudoku.offline || sudoku.refreshing)}
+            aria-disabled={!!refreshingFrom || undefined}
+            aria-busy={!!refreshingFrom || undefined}
           >
-            <Icon icon={RefreshCw} />
+            <ActionIndicator busy={!!refreshingFrom} icon={RefreshCw} />
             Refresh saved game
           </button>
           <button
@@ -613,6 +623,7 @@ export function SudokuBoard({
               }}
               disabled={sudoku.pending || (confirmation !== 'reload' && (stale || sudoku.offline))}
             >
+              {sudoku.pending && <Spinner />}
               {confirmation === 'reload'
                 ? 'Discard local and load latest'
                 : sudoku.pending

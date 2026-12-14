@@ -32,6 +32,7 @@ export function useWidgets() {
   return {
     ownerId,
     widgets: data?.widgets ?? [],
+    refreshing: query.isFetching,
     pending: ui.busy,
     offline: !online,
     feedback: ui.feedback,

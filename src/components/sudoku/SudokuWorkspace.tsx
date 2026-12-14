@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useState } from 'react'
 import { Grid2X2 } from 'lucide-react'
 import { useSudoku } from '../../features/sudoku/useSudoku'
@@ -43,8 +44,9 @@ export default function SudokuWorkspace({
             type="button"
             className="secondary"
             onClick={sudoku.refresh}
-            disabled={sudoku.pending || sudoku.offline}
+            disabled={sudoku.pending || sudoku.offline || sudoku.refreshing}
           >
+            {sudoku.refreshing && <Spinner />}
             Refresh
           </button>
         </div>

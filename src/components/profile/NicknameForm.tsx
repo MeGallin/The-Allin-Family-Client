@@ -1,5 +1,6 @@
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { DraftConflict } from '../ui/DraftConflict'
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { profileApi } from '../../services/profile-query'
 import { shoppingError } from '../../services/shopping-query'
@@ -82,8 +83,8 @@ export function NicknameForm({ profile, admin = false }: { profile: FamilyUser; 
           {shoppingError(error)?.message ?? 'Unable to save the nickname. Please try again.'}
         </p>
       )}
-      <button type="submit" disabled={isLoading || changedElsewhere}>
-        {isLoading ? 'Saving…' : 'Save nickname'}
+      <button type="submit" disabled={isLoading || changedElsewhere} aria-busy={isLoading}>
+        {isLoading && <Spinner size="xs" />} {isLoading ? 'Saving…' : 'Save nickname'}
       </button>
       <p className="nickname-form__feedback" role="status">
         {feedback}

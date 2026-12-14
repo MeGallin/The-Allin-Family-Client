@@ -21,8 +21,20 @@ import './PersonalNotesPage.css'
 const NoteComposer = lazy(() => import('../../components/notes/NoteComposer'))
 const NoteRemoval = lazy(() => import('../../components/notes/NoteRemoval'))
 export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpired: () => void }) {
-  const { notes, activity, loading, pending, feedback, error, failure, refresh, clearError } =
-    usePersonalNotes()
+  const {
+    notes,
+    activity,
+    loading,
+    fetching,
+    offline,
+    hasSnapshot,
+    pending,
+    feedback,
+    error,
+    failure,
+    refresh,
+    clearError,
+  } = usePersonalNotes()
   const user = useAppSelector((state) => state.auth.user)
   const [search, setSearch] = useSearchParams()
   // Search text stays in memory rather than exposing private text in URLs/history.
@@ -41,7 +53,12 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
   const editing = useEditingRecord(notes, search.get('edit'))
   const removing = notes.find((note) => note.id === search.get('remove'))
   const missing =
-    !loading && !error && (search.has('edit') || search.has('remove')) && !editing && !removing
+    !offline &&
+    !loading &&
+    !error &&
+    (search.has('edit') || search.has('remove')) &&
+    !editing &&
+    !removing
   function close() {
     setSearch(
       (current) => {
@@ -89,7 +106,8 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
           )}
           <CollectionToolbar
             label="Refresh notes"
-            busy={pending}
+            busy={offline || pending || fetching}
+            refreshing={fetching && !loading}
             feedback={feedback}
             onRefresh={refresh}
           >
@@ -98,7 +116,14 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
               <span>Only you can view, edit or delete your notes.</span>
             </p>
           </CollectionToolbar>
-          {error && (
+          {offline && (
+            <p className="note" role="status">
+              {hasSnapshot
+                ? 'You’re offline. Showing notes already loaded on this device.'
+                : 'You’re offline. Reconnect to load your notes.'}
+            </p>
+          )}
+          {error && !loading && !offline && (
             <p className="error" role="alert">
               {error}
             </p>
@@ -106,7 +131,8 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
           {loading ? (
             <LoadingState label="Opening your private notebook…" />
           ) : notes.length === 0 ? (
-            !error && (
+            !error &&
+            (!offline || hasSnapshot) && (
               <EmptyState icon={NotebookPen} title="A little space for yourself">
                 <p>
                   Create your first note with a title, date, header, body and footer. Headers and
@@ -139,11 +165,13 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
             </>
           )}
         </ContentSurface>
-        <aside className="content-layout__aside" aria-label="Your private note history">
-          <ContentSurface>
-            <NoteHistory activity={activity} />
-          </ContentSurface>
-        </aside>
+        {(!offline || hasSnapshot) && (
+          <aside className="content-layout__aside" aria-label="Your private note history">
+            <ContentSurface>
+              <NoteHistory activity={activity} />
+            </ContentSurface>
+          </aside>
+        )}
       </div>
       {missing && (
         <div role="status">

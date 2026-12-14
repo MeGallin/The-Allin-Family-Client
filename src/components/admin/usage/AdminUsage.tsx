@@ -6,6 +6,7 @@ import { shoppingError } from '../../../services/shopping-query'
 import { usageDuration } from '../../../features/usage/usage-format'
 import { FriendlyTime } from '../../ui/FriendlyTime'
 import { LoadingState } from '../../ui/LoadingState'
+import { Spinner } from '../../ui/Spinner'
 import { UsageSessionRow } from './UsageSessionRow'
 import './AdminUsage.css'
 
@@ -64,9 +65,10 @@ export default function AdminUsage() {
           type="button"
           className="secondary"
           disabled={query.isFetching}
+          aria-busy={Boolean(data && query.isFetching)}
           onClick={() => void query.refetch()}
         >
-          Refresh usage
+          {data && query.isFetching && <Spinner size="xs" />} Refresh usage
         </button>
       </div>
       <details className="data-method">

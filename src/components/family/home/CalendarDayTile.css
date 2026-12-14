@@ -4,9 +4,12 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--calendar-tile-header) minmax(0, 1fr) var(--calendar-tile-footer);
+  grid-template-rows: var(--calendar-tile-header) minmax(var(--control-min-height), 1fr) minmax(
+      var(--calendar-tile-footer),
+      max-content
+    );
   gap: var(--calendar-tile-gap);
-  height: var(--calendar-tile-height);
+  min-height: var(--calendar-tile-height);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -224,23 +227,183 @@
   grid-column: 1;
   grid-row: 3;
 }
-.calendar-day-tile__footer-separator {
-  height: var(--space-4);
-  border-left: 1px solid var(--color-border);
-}
+/* A single slot boundary owns each divider, including around +more. */
 .calendar-day-tile__footer > .indicator-strip {
-  flex: 1;
+  --calendar-rail-gap: var(--space-1);
+  gap: var(--calendar-rail-gap);
+  width: 100%;
   border-top: 0;
   padding-top: 0;
 }
-/* Keep the service icons/counts and full-list action alongside the separate zodiac. */
-.calendar-day-tile__footer .indicator-strip__more {
+.calendar-day-tile__footer .indicator-strip__slot {
+  display: flex;
+  position: relative;
+  align-items: center;
+  min-width: 0;
+}
+.calendar-day-tile__footer .indicator-strip__slot + .indicator-strip__slot {
+  padding-inline-start: calc(var(--calendar-rail-gap) + 1px);
+}
+.calendar-day-tile__footer .indicator-strip__slot + .indicator-strip__slot::before {
+  position: absolute;
+  inset-inline-start: 0;
+  block-size: var(--space-4);
+  border-inline-start: 1px solid var(--color-border);
+  content: '';
+}
+.calendar-day-tile__footer
+  :is(
+    .calendar-zodiac,
+    .indicator-strip__item,
+    .indicator-strip__more,
+    .calendar-fuel,
+    .calendar-fuel--placeholder
+  ) {
+  min-inline-size: var(--space-5);
   padding-inline: var(--space-1);
+}
+.calendar-day-tile__footer .calendar-zodiac {
+  flex-basis: auto;
+  width: auto;
+}
+.calendar-day-tile__footer .indicator-strip__more {
   font-size: 0;
 }
 .calendar-day-tile__footer .indicator-strip__more::after {
   content: attr(data-more-count);
   font-size: var(--text-caption);
+}
+.calendar-day-tile__footer .indicator-strip .has-compact-label .indicator-strip__label {
+  display: inline;
+}
+.calendar-day-tile__footer .indicator-strip .has-compact-label .indicator-strip__compact-label {
+  display: none;
+}
+@container calendar-day (max-width: 16rem) {
+  .calendar-day-tile__footer
+    .indicator-strip:is(
+      :has(:is(.calendar-fuel, .calendar-fuel--placeholder)):has(
+        > .indicator-strip__slot:nth-child(4)
+      ),
+      :has(> .indicator-strip__slot:nth-child(5))
+    ) {
+    --calendar-rail-gap: calc(var(--space-1) / 2);
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5))
+    .has-compact-label
+    .indicator-strip__label {
+    display: none;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5))
+    .has-compact-label
+    .indicator-strip__compact-label {
+    display: inline;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(:is(.calendar-fuel, .calendar-fuel--placeholder)):has(
+      > .indicator-strip__slot:nth-child(4)
+    ):not(:has(> .indicator-strip__slot:nth-child(5)))
+    .indicator-strip__slot
+    > button {
+    padding-inline: calc(var(--space-1) / 2);
+  }
+  .calendar-day-tile__footer
+    :is(.calendar-fuel, .calendar-fuel--placeholder)
+    .home-overview__glyph {
+    width: var(--space-4);
+    height: var(--space-4);
+  }
+}
+@container calendar-day (max-width: 15.5rem) {
+  .calendar-day-tile__footer
+    .indicator-strip:has(:is(.calendar-fuel, .calendar-fuel--placeholder)):has(
+      > .indicator-strip__slot:nth-child(4)
+    )
+    .has-compact-label
+    .indicator-strip__label {
+    display: none;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(:is(.calendar-fuel, .calendar-fuel--placeholder)):has(
+      > .indicator-strip__slot:nth-child(4)
+    )
+    .has-compact-label
+    .indicator-strip__compact-label {
+    display: inline;
+  }
+}
+@container calendar-day (9rem < width <= 16rem) {
+  .calendar-day-tile__footer .indicator-strip:has(> .indicator-strip__slot:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(4, max-content);
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5))
+    .indicator-strip__slot:nth-child(4n + 1) {
+    padding-inline-start: 0;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5))
+    .indicator-strip__slot:nth-child(4n + 1)::before {
+    content: none;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5)):not(
+      :has(> .indicator-strip__slot:nth-child(6))
+    )
+    .indicator-strip__slot:has(:is(.calendar-fuel, .calendar-fuel--placeholder)) {
+    grid-column: 1 / -1;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5))
+    .indicator-strip__slot--pending
+    .indicator-strip__item {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0;
+    padding-inline: calc(var(--space-1) / 2);
+  }
+  .calendar-day-tile__footer
+    .indicator-strip:has(> .indicator-strip__slot:nth-child(5))
+    .indicator-strip__slot--pending
+    .indicator-strip__label {
+    font-size: var(--text-caption);
+  }
+}
+@container calendar-day (max-width: 9rem) {
+  .calendar-day-tile__footer .indicator-strip:has(> .indicator-strip__slot:nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calendar-day-tile__footer .indicator-strip .has-compact-label .indicator-strip__label {
+    display: none;
+  }
+  .calendar-day-tile__footer .indicator-strip .has-compact-label .indicator-strip__compact-label {
+    display: inline;
+  }
+  .calendar-day-tile__footer .indicator-strip .indicator-strip__slot:nth-child(odd),
+  .calendar-day-tile__footer
+    .indicator-strip
+    .indicator-strip__slot:has(:is(.calendar-fuel, .calendar-fuel--placeholder)) {
+    padding-inline-start: 0;
+  }
+  .calendar-day-tile__footer .indicator-strip .indicator-strip__slot:nth-child(odd)::before,
+  .calendar-day-tile__footer
+    .indicator-strip
+    .indicator-strip__slot:has(:is(.calendar-fuel, .calendar-fuel--placeholder))::before {
+    content: none;
+  }
+  .calendar-day-tile__footer
+    .indicator-strip
+    .indicator-strip__slot:has(:is(.calendar-fuel, .calendar-fuel--placeholder)) {
+    grid-column: 1 / -1;
+  }
+  .calendar-day-tile__footer .indicator-strip__slot--pending .indicator-strip__label {
+    display: none;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .calendar-day-tile__identity:hover,

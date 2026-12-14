@@ -5,10 +5,12 @@ import { homeRecapApi, type HomeRecapItem } from '../../../services/home-recap-q
 import { shoppingError } from '../../../services/shopping-query'
 import { builtinWidgetPath } from '../../../features/widgets/builtin-widgets'
 import { calendarEventPath } from '../../../features/calendar/calendar-selection'
+import { fuelPriceLabel, fuelWidgetPath } from '../../../features/fuel-prices/home-fuel'
+import type { FuelRecap } from '../../../features/fuel-prices/useHomeFuel'
 import { useOnline } from '../../../hooks/useOnline'
 import { Icon } from '../../ui/Icon'
 import { FriendlyTime } from '../../ui/FriendlyTime'
-import { LoadingState } from '../../ui/LoadingState'
+import { Spinner } from '../../ui/Spinner'
 import './HomeRecap.css'
 
 function sourcePath(item: HomeRecapItem) {
@@ -19,9 +21,10 @@ function sourcePath(item: HomeRecapItem) {
   return builtinWidgetPath('shopping', 'show=all')
 }
 
-export function HomeRecap({ ownerId }: { ownerId: number }) {
+export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap }) {
   const online = useOnline()
   const [expanded, setExpanded] = useState(false)
+  const [fuelReviewFailed, setFuelReviewFailed] = useState(false)
   const disclosureId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLElement>(null)
@@ -64,10 +67,12 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
       document.removeEventListener('keydown', escape)
     }
   }, [expanded])
-  const caughtUp = online && !query.isLoading && !!query.currentData && !items.length && !error
+  const fuelCount = fuel?.changes.length ?? 0
+  const total = items.length + fuelCount
+  const caughtUp = online && !query.isLoading && !!query.currentData && !total && !error
   const calendarCount = items.filter((item) => item.source === 'calendar').length
-  const status = items.length
-    ? `${items.length} new ${items.length === 1 ? 'update' : 'updates'}${reviewError ? ' · Couldn’t mark reviewed' : fetchError ? ' · Couldn’t refresh' : !online ? ' · Offline' : ''}`
+  const status = total
+    ? `${total} new ${total === 1 ? 'update' : 'updates'}${reviewError ? ' · Couldn’t mark reviewed' : fetchError ? ' · Couldn’t refresh' : !online ? ' · Offline' : ''}`
     : reviewError
       ? 'Couldn’t mark reviewed'
       : fetchError
@@ -93,12 +98,13 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
       <button
         ref={triggerRef}
         type="button"
-        className={'home-recap__tag' + (items.length ? ' home-recap__tag--new' : '')}
+        className={'home-recap__tag' + (total ? ' home-recap__tag--new' : '')}
         aria-expanded={expanded}
+        aria-busy={(online && (query.isLoading || query.isFetching)) || undefined}
         aria-controls={disclosureId}
         onClick={() => setExpanded((current) => !current)}
       >
-        <Icon icon={History} />
+        {online && (query.isLoading || query.isFetching) ? <Spinner /> : <Icon icon={History} />}
         <span className="home-recap__tag-label">
           <span>Since your last visit</span>
           <span className="home-recap__status">{status}</span>
@@ -118,7 +124,7 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
               (caughtUp ? ' home-recap__details--caught-up' : '')
             }
           >
-            {query.isLoading && <LoadingState label="Checking family updates…" />}
+            {query.isLoading && <p className="note">Checking family updates…</p>}
             {fetchError && (
               <div role="alert" className="home-recap__error">
                 <p>{fetchError}</p>
@@ -141,6 +147,7 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
                   <button
                     type="button"
                     className="secondary"
+                    aria-busy={mutation.isLoading || undefined}
                     disabled={!online || mutation.isLoading}
                     onBlur={() => {
                       returnFocus.current = null
@@ -151,7 +158,7 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
                       if (mutation.originalArgs) void review(mutation.originalArgs)
                     }}
                   >
-                    Try marking reviewed again
+                    {mutation.isLoading && <Spinner size="xs" />} Try marking reviewed again
                   </button>
                 )}
               </div>
@@ -161,6 +168,44 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
             )}
             {caughtUp && (
               <p className="home-recap__caught-up">No new calendar or shopping updates.</p>
+            )}
+            {fuel && !!fuelCount && (
+              <>
+                <p className="home-recap__categories">Fuel prices · Personal</p>
+                <ol className="home-recap__list">
+                  {fuel.changes.map((change) => (
+                    <li key={change.grade}>
+                      <span className="home-recap__meta">
+                        {fuel.townLabel} · <FriendlyTime value={change.checkedAt} />
+                      </span>
+                      <p>
+                        Lowest {change.grade === 'E10' ? 'E10' : 'B7'}{' '}
+                        {change.to > change.from ? 'rose' : 'fell'} from{' '}
+                        {fuelPriceLabel(change.from)} to {fuelPriceLabel(change.to)}p/L.
+                      </p>
+                      <Link to={fuelWidgetPath(fuel.widgetId, change.grade)}>Open Fuel Prices</Link>
+                    </li>
+                  ))}
+                </ol>
+                <div className="home-recap__actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={(event) => {
+                      const saved = fuel.review()
+                      setFuelReviewFailed(!saved)
+                      if (saved && document.activeElement === event.currentTarget)
+                        triggerRef.current?.focus()
+                    }}
+                  >
+                    Mark fuel reviewed
+                  </button>
+                  <span className="home-recap__hint">Reviewed on this browser.</span>
+                  {fuelReviewFailed && (
+                    <p role="alert">Couldn’t save your fuel review. Try again.</p>
+                  )}
+                </div>
+              </>
             )}
             {!!items.length && (
               <>
@@ -190,6 +235,7 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
                   <button
                     type="button"
                     className="secondary"
+                    aria-busy={mutation.isLoading || undefined}
                     disabled={!online || mutation.isLoading || query.isFetching || !!query.error}
                     onBlur={() => {
                       returnFocus.current = null
@@ -200,6 +246,7 @@ export function HomeRecap({ ownerId }: { ownerId: number }) {
                       if (query.currentData) void review({ throughId: query.currentData.throughId })
                     }}
                   >
+                    {mutation.isLoading && <Spinner size="xs" />}{' '}
                     {mutation.isLoading ? 'Marking reviewed…' : 'Mark reviewed'}
                   </button>
                   <span className="home-recap__hint">

@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import type { AdminMember } from '../../../features/members/types'
+import { Spinner } from '../../ui/Spinner'
 import './MemberPasswordReset.css'
 export function MemberPasswordReset({
   member,
   self,
   busy,
+  resetting,
   onReset,
 }: {
   member: AdminMember
   self: boolean
   busy: boolean
+  resetting: boolean
   onReset: () => Promise<void>
 }) {
   const [confirming, setConfirming] = useState(false)
@@ -37,9 +40,11 @@ export function MemberPasswordReset({
                 <button
                   type="button"
                   disabled={busy || !member.enabled}
+                  aria-busy={resetting}
                   onClick={() => void onReset()}
                 >
-                  {busy ? 'Resetting…' : 'Confirm password reset'}
+                  {resetting && <Spinner size="xs" />}{' '}
+                  {resetting ? 'Resetting…' : 'Confirm password reset'}
                 </button>
                 <button
                   type="button"

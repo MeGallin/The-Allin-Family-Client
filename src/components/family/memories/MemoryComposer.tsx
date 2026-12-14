@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useMemories } from '../../../features/memories/useMemories'
@@ -265,6 +266,7 @@ export default function MemoryComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale}>
+            {pending && <Spinner />}
             {pending
               ? 'Saving…'
               : recovery.uncertain

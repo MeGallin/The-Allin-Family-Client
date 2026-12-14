@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { deadlineFromHours } from '../../../features/polls/poll-deadline'
 import { PollDeadlinePicker } from './PollDeadlinePicker'
@@ -231,6 +232,7 @@ export default function PollComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale}>
+            {pending && <Spinner />}
             {pending
               ? 'Saving…'
               : recovery.uncertain

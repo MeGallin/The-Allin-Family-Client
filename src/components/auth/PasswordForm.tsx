@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { PasswordInput } from '../ui/PasswordInput'
+import { Spinner } from '../ui/Spinner'
 import { changePassword } from '../../services/auth-api'
 import type { FamilySession } from '../../types/auth'
 import { messageFor } from '../../lib/errors'
@@ -107,8 +108,8 @@ export function PasswordForm({ required, onSession, onCancel }: PasswordFormProp
           </p>
         )}
         <div className="actions">
-          <button type="submit" disabled={busy}>
-            {busy ? 'Saving…' : 'Save password'}
+          <button type="submit" disabled={busy} aria-busy={busy}>
+            {busy && <Spinner size="xs" />} {busy ? 'Saving…' : 'Save password'}
           </button>
           {!required && (
             <button type="button" className="secondary" onClick={onCancel} disabled={busy}>

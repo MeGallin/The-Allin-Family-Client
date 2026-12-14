@@ -1,10 +1,16 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { format, isWeekend } from 'date-fns'
 import { Link, useSearchParams } from 'react-router'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { Icon } from '../../ui/Icon'
-import { IndicatorStrip, type CalendarIndicator } from '../../ui/IndicatorStrip'
+import {
+  IndicatorStrip,
+  type CalendarIndicator,
+  type PendingCalendarIndicator,
+} from '../../ui/IndicatorStrip'
 import { Modal } from '../../ui/Modal'
+import type { CalendarFuelData } from '../../../features/fuel-prices/useHomeFuel'
+import { CalendarFuelButton, CalendarFuelDialog, CalendarFuelPending } from './CalendarFuel'
 import { CalendarZodiac } from './CalendarZodiac'
 import { dateInputValue, formatEventTime } from '../../../lib/dates'
 import { calendarEventPath } from '../../../features/calendar/calendar-selection'
@@ -17,9 +23,13 @@ export type CalendarDayTileProps = {
   monthLabel?: string
   plans: readonly { id: string; title: string; startsAt: string; allDay: boolean; detail: string }[]
   plansUnavailable: boolean
+  plansLoading?: boolean
   holidayTitle?: string
   forecast: ReactNode
   indicators: readonly CalendarIndicator[]
+  fuel?: CalendarFuelData
+  fuelBusy?: boolean
+  pendingIndicators?: readonly PendingCalendarIndicator[]
 }
 
 /** Split glance presentation only. The parent supplies saved data and service indicators. */
@@ -30,9 +40,13 @@ export function CalendarDayTile({
   monthLabel,
   plans,
   plansUnavailable,
+  plansLoading = false,
   holidayTitle,
   forecast,
   indicators,
+  fuel,
+  fuelBusy,
+  pendingIndicators,
 }: CalendarDayTileProps) {
   const weekend = isWeekend(date)
   const holiday =
@@ -40,6 +54,7 @@ export function CalendarDayTile({
     (!plansUnavailable &&
       plans.some((plan) => plan.allDay && plan.detail.startsWith('Bank holiday: ')))
   const [search, setSearch] = useSearchParams()
+  const [showFuel, setShowFuel] = useState(false)
   const dayKey = dateInputValue(date)
   const showPlans = search.get('plans') === dayKey
   function closePlans() {
@@ -64,18 +79,26 @@ export function CalendarDayTile({
       )
   }, [plansUnavailable, showPlans, setSearch])
   const dayLabel = format(date, 'EEEE d MMMM')
-  const summary = plansUnavailable
-    ? 'plans unavailable'
-    : plans.length
-      ? `${plans.length} ${plans.length === 1 ? 'plan' : 'plans'}`
-      : 'no plans'
+  const summary = plansLoading
+    ? 'checking plans'
+    : plansUnavailable
+      ? 'plans unavailable'
+      : plans.length
+        ? `${plans.length} ${plans.length === 1 ? 'plan' : 'plans'}`
+        : 'no plans'
   const label = `${dayLabel}${isToday ? ', today' : ''}${holidayTitle ? ', ' + holidayTitle : ''}: ${summary}`
   const planAction = plans.length > 1 ? 'View all' : 'View plan'
   const planSummary = (
     <>
       <span>
-        <strong>{plansUnavailable ? 'Check calendar' : (plans[0]?.title ?? 'No plans yet')}</strong>
-        {!plansUnavailable && plans.length > 0 && (
+        <strong>
+          {plansLoading
+            ? 'Checking plans…'
+            : plansUnavailable
+              ? 'Check calendar'
+              : (plans[0]?.title ?? 'No plans yet')}
+        </strong>
+        {!plansLoading && !plansUnavailable && plans.length > 0 && (
           <small>{plans.length > 1 ? `${plans.length} plans · ${planAction}` : planAction}</small>
         )}
       </span>
@@ -136,7 +159,7 @@ export function CalendarDayTile({
             <Link
               className="calendar-day-tile__plan"
               to={plansUnavailable ? '/calendar' : calendarHref}
-              aria-label={`${plansUnavailable ? 'Check calendar' : 'Make a plan'} for ${dayLabel}`}
+              aria-label={`${plansLoading || plansUnavailable ? 'Check calendar' : 'Make a plan'} for ${dayLabel}`}
             >
               {planSummary}
             </Link>
@@ -144,11 +167,34 @@ export function CalendarDayTile({
         </div>
         <div className="calendar-day-tile__forecast button-quiet-scope">{forecast}</div>
         <div className="calendar-day-tile__footer">
-          <CalendarZodiac date={date} />
-          <span className="calendar-day-tile__footer-separator" aria-hidden="true" />
-          <IndicatorStrip indicators={indicators} dayLabel={dayLabel} quiet />
+          <IndicatorStrip
+            indicators={indicators}
+            pending={pendingIndicators}
+            dayLabel={dayLabel}
+            quiet
+            rail={{
+              first: <CalendarZodiac date={date} />,
+              last:
+                isToday && fuel ? (
+                  <CalendarFuelButton
+                    fuel={fuel}
+                    busy={fuelBusy}
+                    onOpen={() => setShowFuel(true)}
+                  />
+                ) : isToday && fuelBusy ? (
+                  <CalendarFuelPending />
+                ) : undefined,
+            }}
+          />
         </div>
       </div>
+      {showFuel && (
+        <CalendarFuelDialog
+          fuel={isToday ? fuel : undefined}
+          busy={fuelBusy}
+          onClose={() => setShowFuel(false)}
+        />
+      )}
       {showPlans && !plansUnavailable && (
         <Modal
           title={`Plans for ${format(date, 'EEEE d MMMM')}`}

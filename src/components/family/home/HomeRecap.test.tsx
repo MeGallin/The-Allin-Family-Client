@@ -98,3 +98,40 @@ it('returns keyboard focus when a successful retry removes the only focused acti
   )
   expect(document.activeElement).toBe(trigger)
 })
+
+it('shows and reviews a fuel-only price change without advancing the family cursor', () => {
+  state.empty = true
+  const reviewFuel = vi.fn(() => true)
+  const fuel = {
+    changes: [
+      { grade: 'B7_STANDARD' as const, from: 169.9, to: 167.9, checkedAt: '2026-12-14T09:00:00Z' },
+    ],
+    townLabel: 'Fixture Town',
+    widgetId: 'fixture-fuel',
+    review: reviewFuel,
+  }
+  const view = render(
+    <MemoryRouter>
+      <HomeRecap ownerId={1} fuel={fuel} />
+    </MemoryRouter>,
+  )
+  const trigger = screen.getByRole('button', { name: /Since your last visit.*1 new update/ })
+  fireEvent.click(trigger)
+  expect(screen.getByText('Lowest B7 fell from 169.9 to 167.9p/L.')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Open Fuel Prices' }).getAttribute('href')).toBe(
+    '/my-space?view=widgets&widget=fixture-fuel&fuel=B7_STANDARD',
+  )
+  const button = screen.getByRole('button', { name: 'Mark fuel reviewed' })
+  button.focus()
+  fireEvent.click(button)
+  expect(document.activeElement).toBe(trigger)
+  expect(reviewFuel).toHaveBeenCalledOnce()
+  expect(state.review).not.toHaveBeenCalled()
+  view.rerender(
+    <MemoryRouter>
+      <HomeRecap ownerId={1} />
+    </MemoryRouter>,
+  )
+  expect(screen.queryByRole('link', { name: 'Open Fuel Prices' })).toBeNull()
+  expect(screen.getByText('No new calendar or shopping updates.')).toBeTruthy()
+})

@@ -4,6 +4,7 @@ import { usePersonalNotes } from '../../features/notes/usePersonalNotes'
 import type { NoteDraft, PersonalNote } from '../../features/notes/types'
 import { dateInputValue } from '../../lib/dates'
 import { Modal } from '../ui/Modal'
+import { Spinner } from '../ui/Spinner'
 import './NoteComposer.css'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { DraftConflict } from '../ui/DraftConflict'
@@ -36,6 +37,7 @@ export default function NoteComposer({
   const addition = useRef<{ signature: string; key: string } | null>(null)
   const failureNotice = useRef<HTMLParagraphElement>(null)
   const [validation, setValidation] = useState('')
+  const [saving, setSaving] = useState(false)
   const latest = original ? notes.find((item) => item.id === original.id) : undefined
   const stale = !!original && (!latest || original.version !== latest.version)
   const problem =
@@ -51,9 +53,14 @@ export default function NoteComposer({
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending || stale) return
+    if (pending || saving || stale) return
     if (recovery.uncertain) {
-      if (await recovery.retry()) guard.complete(onClose)
+      setSaving(true)
+      try {
+        if (await recovery.retry()) guard.complete(onClose)
+      } finally {
+        setSaving(false)
+      }
       return
     }
     clearError()
@@ -73,13 +80,18 @@ export default function NoteComposer({
     const signature = JSON.stringify(body)
     if (!addition.current || addition.current.signature !== signature)
       addition.current = { signature, key: crypto.randomUUID() }
-    if (
-      original
-        ? await edit(original, body)
-        : await recovery.run({ body, key: addition.current.key })
-    )
-      guard.complete(onClose)
-    else requestAnimationFrame(() => failureNotice.current?.focus())
+    setSaving(true)
+    try {
+      if (
+        original
+          ? await edit(original, body)
+          : await recovery.run({ body, key: addition.current.key })
+      )
+        guard.complete(onClose)
+      else requestAnimationFrame(() => failureNotice.current?.focus())
+    } finally {
+      setSaving(false)
+    }
   }
   return (
     <Modal title={original ? 'Edit your note' : 'New personal note'} onClose={close} busy={pending}>
@@ -182,8 +194,9 @@ export default function NoteComposer({
           </p>
         )}
         <div className="actions">
-          <button type="submit" disabled={pending || stale}>
-            {pending
+          <button type="submit" disabled={pending || saving || stale} aria-busy={saving}>
+            {saving && <Spinner size="xs" />}{' '}
+            {saving
               ? 'Saving…'
               : recovery.uncertain
                 ? 'Retry this save'

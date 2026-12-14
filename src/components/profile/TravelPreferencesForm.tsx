@@ -6,18 +6,20 @@ import type { TravelPreferences } from '../../features/travel/types'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { Icon } from '../ui/Icon'
 import { LoadingState } from '../ui/LoadingState'
+import { Spinner } from '../ui/Spinner'
 import { TravelLineSwatch } from '../family/travel/TravelLineLabel'
 import './TravelPreferencesForm.css'
 
 export function TravelPreferencesForm() {
   const query = travelApi.useGetTravelPreferencesQuery()
-  if (query.isLoading) return <LoadingState label="Loading your TfL choices…" />
+  if (!query.data && query.isFetching) return <LoadingState label="Loading your TfL choices…" />
   return (
     <>
       <p className="note">
         Follow the TfL lines you use. Your choices follow your account on every device.
       </p>
       {query.data && <TravelEditor preferences={query.data} />}
+      {query.isFetching && <Spinner label="Refreshing your TfL choices" />}
       {query.isError && (
         <div role="alert">
           <p className="error">
@@ -26,6 +28,7 @@ export function TravelPreferencesForm() {
           <button
             type="button"
             className="secondary"
+            disabled={query.isFetching}
             onClick={() => {
               void query.refetch()
             }}
@@ -168,6 +171,7 @@ function TravelEditor({ preferences }: { preferences: TravelPreferences }) {
         aria-busy={mutation.isLoading}
         disabled={!dirty || mutation.isLoading || conflict}
       >
+        {mutation.isLoading && <Spinner size="xs" />}{' '}
         {mutation.isLoading ? 'Saving…' : !dirty && feedback ? 'Choices saved' : 'Save TfL choices'}
       </button>
       <p className="note" role="status">

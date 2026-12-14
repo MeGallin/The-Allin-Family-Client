@@ -31,11 +31,6 @@
   color: var(--color-text);
   text-decoration: none;
 }
-.home-overview__glyph {
-  display: flex;
-  flex-shrink: 0;
-  color: var(--color-link);
-}
 .home-overview__copy {
   display: grid;
   gap: var(--space-1);
@@ -80,4 +75,8 @@
   .home-overview__list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.home-overview__item--personal .home-overview__detail {
+  overflow-wrap: anywhere;
 }

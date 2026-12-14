@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { PollTimeRemaining } from './PollTimeRemaining'
 import { useNow } from '../../../hooks/useNow'
 import { pollLink } from '../../../features/polls/poll-links'
@@ -10,7 +11,7 @@ import { LoadingState } from '../../ui/LoadingState'
 import { HomePollSummary } from './HomePollSummary'
 import './FamilyPoll.css'
 export function FamilyPoll() {
-  const { polls, loading, pending, error, refresh } = usePolls()
+  const { polls, loading, refreshing, pending, error, refresh } = usePolls()
   const { open, featured, recentResult, nextClosing, awaitingVote } = homePolls(polls, useNow())
   const poll = featured ?? recentResult
   return (
@@ -44,6 +45,7 @@ export function FamilyPoll() {
           ) : (
             <p className="note">No open polls right now.</p>
           ))}
+        {!loading && refreshing && !error && <Spinner label="Refreshing family polls…" />}
         {loading ? (
           <LoadingState label="Loading family polls…" />
         ) : poll ? (
@@ -87,7 +89,13 @@ export function FamilyPoll() {
             <p role="alert" className="error">
               {error}
             </p>
-            <button type="button" className="secondary" disabled={pending} onClick={refresh}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending || refreshing}
+              onClick={refresh}
+            >
+              {!loading && refreshing && <Spinner />}
               Try again
             </button>
           </div>

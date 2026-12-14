@@ -44,6 +44,7 @@ export default function AdminOverview() {
           <RefreshButton
             label="Refresh overview"
             disabled={query.isFetching}
+            busy={Boolean(data && query.isFetching)}
             onClick={() => void query.refetch()}
           />
         </div>

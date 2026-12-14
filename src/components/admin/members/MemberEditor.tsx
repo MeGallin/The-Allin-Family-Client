@@ -1,5 +1,6 @@
 import { useDraftGuard } from '../../../features/drafts/DraftProtection'
 import { DraftConflict } from '../../ui/DraftConflict'
+import { Spinner } from '../../ui/Spinner'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { AdminMember, MemberDraft, MemberWrite } from '../../../features/members/types'
 import { MemberPasswordReset } from './MemberPasswordReset'
@@ -9,6 +10,7 @@ type Props = {
   member?: AdminMember
   selfId: number
   busy: boolean
+  pendingAction: MemberWrite['action'] | null
   error: string
   onSave: (write: MemberWrite) => Promise<void>
   onCancel: () => void
@@ -18,6 +20,7 @@ export function MemberEditor({
   member,
   selfId,
   busy,
+  pendingAction,
   error,
   onSave,
   onCancel,
@@ -36,6 +39,7 @@ export function MemberEditor({
   const guard = useDraftGuard(JSON.stringify(draft) !== JSON.stringify(baseline), busy)
   const [version, setVersion] = useState(member?.profileVersion ?? 1)
   const self = member?.id === selfId
+  const saving = pendingAction === 'add' || pendingAction === 'edit'
   const conflict = member !== undefined && member.profileVersion !== version
   useEffect(() => {
     heading.current?.focus()
@@ -184,8 +188,9 @@ export function MemberEditor({
           </p>
         )}
         <div className="actions">
-          <button type="submit" disabled={busy || conflict}>
-            {busy ? 'Saving…' : member ? 'Save changes' : 'Create account'}
+          <button type="submit" disabled={busy || conflict} aria-busy={saving}>
+            {saving && <Spinner size="xs" />}{' '}
+            {saving ? 'Saving…' : member ? 'Save changes' : 'Create account'}
           </button>
           <button
             type="button"
@@ -202,6 +207,7 @@ export function MemberEditor({
           member={member}
           self={self}
           busy={busy || conflict}
+          resetting={pendingAction === 'password'}
           onReset={async () =>
             guard.close(() => {
               void onSave({ action: 'password', body: { id: member.id, version } })

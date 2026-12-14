@@ -1,6 +1,8 @@
+import { Spinner } from '../ui/Spinner'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { EyeOff, Settings2, Trash2 } from 'lucide-react'
 import { WidgetGlyph } from './WidgetGlyph'
+import type { FuelGrade } from '../../services/fuel-prices-api'
 import type { FamilyWidget } from '../../features/widgets/types'
 import { useWidgets } from '../../features/widgets/useWidgets'
 import { ContentSurface } from '../ui/ContentSurface'
@@ -22,6 +24,7 @@ import {
 import { LoadingState } from '../ui/LoadingState'
 import './WidgetShelf.css'
 const WhereIsItWorkspace = lazy(() => import('../where-is-it/WhereIsItWorkspace'))
+const FuelPricesWorkspace = lazy(() => import('../fuel-prices/FuelPricesWorkspace'))
 const JobsWidget = lazy(() => import('../household-jobs/HouseholdJobs'))
 const ShoppingWidget = lazy(() => import('../../pages/family/ListsPage'))
 const PollsWidget = lazy(() => import('../../pages/family/PollsPage'))
@@ -36,6 +39,7 @@ export function WidgetShelf({
   extraShelfItem,
   alternateContent,
   compactShelf = false,
+  initialFuel,
 }: {
   scope: 'mine' | 'family'
   selectedId: string
@@ -46,6 +50,7 @@ export function WidgetShelf({
   extraShelfItem?: ReactNode
   alternateContent?: ReactNode
   compactShelf?: boolean
+  initialFuel?: FuelGrade
   onBuiltinSelect: (id: BuiltinWidgetId) => void
 }) {
   const { widgets, ownerId, pending, offline, spin, hide, removals, mealRemoval } = useWidgets()
@@ -61,6 +66,15 @@ export function WidgetShelf({
         : visible[0]
   const own = selected?.owner.id === ownerId
   const removal = selected && removals[selected.id]
+  const [changingVisibility, setChangingVisibility] = useState<string>()
+  async function changeVisibility(widget: FamilyWidget, hidden: boolean) {
+    setChangingVisibility(widget.id)
+    try {
+      await hide(widget, hidden)
+    } finally {
+      setChangingVisibility(undefined)
+    }
+  }
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div className="widget-shelf">
@@ -97,14 +111,24 @@ export function WidgetShelf({
                   aria-pressed={widget.id === selected?.id}
                   onClick={() => onSelect(widget.id)}
                 >
-                  <WidgetGlyph id={widget.kind === 'where-is-it' ? 'where' : 'dinner'} />
+                  <WidgetGlyph
+                    id={
+                      widget.kind === 'fuel-prices'
+                        ? 'fuel'
+                        : widget.kind === 'where-is-it'
+                          ? 'where'
+                          : 'dinner'
+                    }
+                  />
                   <span>
                     <strong>{widget.title}</strong>
                     <small>
                       {widget.owner.id === ownerId
-                        ? widget.kind === 'where-is-it'
-                          ? 'Your collection'
-                          : 'Your wheel'
+                        ? widget.kind === 'fuel-prices'
+                          ? 'Your fuel tool'
+                          : widget.kind === 'where-is-it'
+                            ? 'Your collection'
+                            : 'Your wheel'
                         : 'Shared by ' + widget.owner.name}{' '}
                       · {widget.visibility === 'private' ? 'Personal' : 'Family'}
                     </small>
@@ -148,6 +172,16 @@ export function WidgetShelf({
             key={selected.id}
             widget={selected}
             onEdit={() => onEdit(selected)}
+            onRemove={() => onRemove(selected)}
+          />
+        </Suspense>
+      )}
+      {selected?.kind === 'fuel-prices' && selected.owner.id === ownerId && (
+        <Suspense fallback={<LoadingState label="Opening Fuel Prices…" />}>
+          <FuelPricesWorkspace
+            key={selected.id + ':' + ownerId + ':' + (initialFuel ?? 'E10')}
+            initialFuel={initialFuel}
+            widget={selected}
             onRemove={() => onRemove(selected)}
           />
         </Suspense>
@@ -254,9 +288,9 @@ export function WidgetShelf({
                     type="button"
                     className="secondary"
                     disabled={pending}
-                    onClick={() => void hide(selected, true)}
+                    onClick={() => void changeVisibility(selected, true)}
                   >
-                    <Icon icon={EyeOff} />
+                    {changingVisibility === selected.id ? <Spinner /> : <Icon icon={EyeOff} />}
                     Hide for me
                   </button>
                 )}
@@ -287,8 +321,9 @@ export function WidgetShelf({
                   className="secondary"
                   key={widget.id}
                   disabled={pending}
-                  onClick={() => void hide(widget, false)}
+                  onClick={() => void changeVisibility(widget, false)}
                 >
+                  {changingVisibility === widget.id && <Spinner />}
                   Show {widget.title} · {widget.owner.name}
                 </button>
               ))}

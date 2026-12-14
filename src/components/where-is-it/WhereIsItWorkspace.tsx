@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useState } from 'react'
 import { MapPin, Package, Plus, Search, Settings2 } from 'lucide-react'
 import type { FamilyWidget } from '../../features/widgets/types'
@@ -33,6 +34,7 @@ export default function WhereIsItWorkspace({
   const [selected, setSelected] = useState<string>()
   const [editing, setEditing] = useState<WhereItem | 'new'>()
   const [removing, setRemoving] = useState<string>()
+  const [loadedPhoto, setLoadedPhoto] = useState<string>()
   const [photoFailed, setPhotoFailed] = useState(false)
   const items = api.items.filter((item) => item.widgetId === widget.id && !api.removals[item.id])
   const locations = [
@@ -57,7 +59,12 @@ export default function WhereIsItWorkspace({
           <p className="note">Search by its name, location or note.</p>
         </div>
         <div className="actions">
-          <RefreshButton label="Refresh items" disabled={api.pending} onClick={api.refresh} />
+          <RefreshButton
+            label="Refresh items"
+            disabled={api.pending || api.loading}
+            busy={!api.loading && api.refreshing}
+            onClick={api.refresh}
+          />
           <button type="button" disabled={disabled || !api.known} onClick={() => setEditing('new')}>
             Add item <Icon icon={Plus} />
           </button>
@@ -177,6 +184,7 @@ export default function WhereIsItWorkspace({
                       type="button"
                       className="where-row"
                       onClick={() => {
+                        setLoadedPhoto(undefined)
                         setPhotoFailed(false)
                         setSelected(item.id)
                       }}
@@ -236,14 +244,18 @@ export default function WhereIsItWorkspace({
             {detail.location}
           </p>
           {detail.photoKey && !photoFailed ? (
-            <img
-              className="where-photo"
-              src={wherePhoto(detail)}
-              alt={'Photo of ' + detail.title}
-              width={640}
-              height={400}
-              onError={() => setPhotoFailed(true)}
-            />
+            <>
+              {loadedPhoto !== detail.photoKey && <Spinner label="Loading item photo…" />}
+              <img
+                className="where-photo"
+                src={wherePhoto(detail)}
+                alt={'Photo of ' + detail.title}
+                width={640}
+                height={400}
+                onLoad={() => setLoadedPhoto(detail.photoKey ?? undefined)}
+                onError={() => setPhotoFailed(true)}
+              />
+            </>
           ) : (
             <p className="where-no-photo note">
               {photoFailed ? 'Photo unavailable. Refresh to try again.' : 'No photo added'}

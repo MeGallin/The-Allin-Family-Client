@@ -6,6 +6,7 @@ import { activityApi } from '../../../services/activity-query'
 import { membersApi } from '../../../services/members-query'
 import { shoppingError } from '../../../services/shopping-query'
 import { LoadingState } from '../../ui/LoadingState'
+import { Spinner } from '../../ui/Spinner'
 import { ActivityRow } from './ActivityRow'
 const activityDay = (value: string) =>
   new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'Europe/London' }).format(
@@ -69,10 +70,13 @@ export default function AdminActivity() {
           </select>
         </div>
         <div>
-          <label htmlFor={id + '-actor'}>Changed by</label>
+          <label htmlFor={id + '-actor'}>
+            Changed by {users.isFetching && <Spinner size="xs" />}
+          </label>
           <select
             id={id + '-actor'}
             value={actor}
+            aria-busy={users.isFetching}
             onChange={(e) => {
               setFilter('actor', e.target.value)
             }}
@@ -88,10 +92,11 @@ export default function AdminActivity() {
         <button
           type="button"
           className="secondary"
-          disabled={query.isLoading}
+          disabled={query.isFetching}
+          aria-busy={Boolean(data && query.isFetching)}
           onClick={() => void query.refetch()}
         >
-          Refresh activity
+          {data && query.isFetching && <Spinner size="xs" />} Refresh activity
         </button>
       </div>
       <p className="note">

@@ -131,6 +131,10 @@
   height: 2rem;
   stroke-width: 1.7;
 }
+.app-icon--fuel {
+  background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface));
+  color: var(--color-accent);
+}
 .app-icon--jobs {
   background: linear-gradient(145deg, #bfe9e7, #72bbc4);
   color: #205664;

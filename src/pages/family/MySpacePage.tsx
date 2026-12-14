@@ -1,3 +1,4 @@
+import { Spinner } from '../../components/ui/Spinner'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Grid2X2, Library, Plus, Users } from 'lucide-react'
@@ -40,6 +41,7 @@ const WhereInstallationForm = lazy(
   () => import('../../components/where-is-it/WhereInstallationForm'),
 )
 const WidgetComposer = lazy(() => import('../../components/widgets/WidgetComposer'))
+const FuelPricesInstall = lazy(() => import('../../components/fuel-prices/FuelPricesInstall'))
 const tabs = [
   { id: 'library', label: 'Widget Library', icon: Library },
   { id: 'widgets', label: 'My widgets', icon: Grid2X2 },
@@ -50,6 +52,7 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
     widgets,
     ownerId,
     loading,
+    refreshing,
     pending,
     feedback,
     error,
@@ -67,6 +70,7 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
   const word = useDailyWord()
   const focus = useFocusTimer()
   const [installWhere, setInstallWhere] = useState(false)
+  const [installFuel, setInstallFuel] = useState(false)
   const [installFocus, setInstallFocus] = useState(false)
   const [installWord, setInstallWord] = useState(false)
   const [installNonograms, setInstallNonograms] = useState(false)
@@ -108,9 +112,11 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
       ? 'Daily Word results'
       : (builtin?.title ??
         (openedSetup
-          ? openedSetup.kind === 'where-is-it'
-            ? 'Where Is It?'
-            : 'Dinner Spinner'
+          ? openedSetup.kind === 'fuel-prices'
+            ? 'Fuel Prices'
+            : openedSetup.kind === 'where-is-it'
+              ? 'Where Is It?'
+              : 'Dinner Spinner'
           : null)))
   useEffect(() => {
     if (
@@ -202,7 +208,7 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
       )
         next.delete('widget')
       if (values.tool || values.widget || values.view || values.compose === 'spinner')
-        for (const key of ['meal', 'mealDate', 'mealType']) next.delete(key)
+        for (const key of ['meal', 'mealDate', 'mealType', 'fuel']) next.delete(key)
       for (const [key, value] of Object.entries(values)) next.set(key, value)
       return next
     })
@@ -237,7 +243,9 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
             : wordResultsSelected
               ? 'Shared finished results from your family.'
               : openedSetup
-                ? `${openedSetup.title} · ${openedSetup.visibility === 'private' ? 'Personal' : 'Family'}`
+                ? openedSetup.kind === 'fuel-prices'
+                  ? 'Personal · Searches aren’t saved.'
+                  : `${openedSetup.title} · ${openedSetup.visibility === 'private' ? 'Personal' : 'Family'}`
                 : (builtin?.description ?? 'Little apps for everyday family life.')
         }
         action={
@@ -248,7 +256,8 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
           ) : view === 'library' ? (
             <RefreshButton
               label="Refresh your widgets"
-              disabled={pending || sudoku.pending}
+              disabled={pending || sudoku.pending || loading}
+              busy={!loading && refreshing}
               onClick={() => {
                 refresh()
                 nonograms.refresh()
@@ -274,7 +283,8 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
         {!openedTitle && view !== 'library' && (
           <CollectionToolbar
             label="Refresh your widgets"
-            busy={pending}
+            busy={pending || loading}
+            refreshing={!loading && refreshing}
             feedback={feedback}
             onRefresh={refresh}
           >
@@ -284,6 +294,21 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
                 : 'Your saved setups. Choose which ones to keep personal or share with family.'}
             </p>
           </CollectionToolbar>
+        )}
+        {openedTitle && !loading && refreshing && <Spinner label="Refreshing saved widgets…" />}
+        {[
+          { name: 'Nonograms', active: nonogramsSelected, request: nonograms },
+          { name: 'Sudoku', active: sudokuSelected, request: sudoku },
+          { name: 'Daily Word', active: wordSelected || wordResultsSelected, request: word },
+          { name: 'Focus Timer', active: focusSelected, request: focus },
+        ].map(
+          ({ name, active, request }) =>
+            !active &&
+            (request.loading || request.refreshing) && (
+              <p key={name} className="note" role="status">
+                <Spinner /> Checking {name} installation…
+              </p>
+            ),
         )}
         {view === 'library' && feedback && (
           <p className="note" role="status">
@@ -297,12 +322,19 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
         )}
         {view === 'library' ? (
           <WidgetLibrary
+            fuelRemoving={widgets.some(
+              (widget) => widget.kind === 'fuel-prices' && !!removals[widget.id],
+            )}
+            onAddFuel={() => {
+              clearError()
+              setInstallFuel(true)
+            }}
             onAdd={() => change({ compose: 'spinner' })}
             onAddWhere={() => {
               clearError()
               setInstallWhere(true)
             }}
-            onShow={(widget) => void hide(widget, false)}
+            onShow={(widget) => hide(widget, false)}
             pending={pending}
             installations={widgets.filter((widget) => !removals[widget.id])}
             loading={loading}
@@ -353,6 +385,10 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
               !focusSelected &&
               !wordSelected &&
               !wordResultsSelected &&
+              !nonograms.loading &&
+              !sudoku.loading &&
+              !word.loading &&
+              !focus.loading &&
               !personalNonogram &&
               !sudoku.game &&
               !word.installed &&
@@ -489,6 +525,7 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
               }
               scope={view === 'family' ? 'family' : 'mine'}
               selectedId={search.get('widget') ?? ''}
+              initialFuel={search.get('fuel') === 'B7_STANDARD' ? 'B7_STANDARD' : 'E10'}
               onSelect={(id) => change({ widget: id })}
               onEdit={edit}
               onRemove={(widget) => change({ remove: widget.id })}
@@ -522,6 +559,18 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
             onInstalled={() => {
               setInstallFocus(false)
               change({ view: 'widgets', tool: 'focus' })
+            }}
+          />
+        </Suspense>
+      )}
+      {installFuel && (
+        <Suspense fallback={<LoadingState label="Opening Fuel Prices installation…" />}>
+          <FuelPricesInstall
+            key={ownerId ?? 'signed-out'}
+            onClose={() => setInstallFuel(false)}
+            onInstalled={(id) => {
+              setInstallFuel(false)
+              change({ view: 'widgets', widget: id })
             }}
           />
         </Suspense>
@@ -592,13 +641,15 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
           item={removing}
           noun="widget"
           history={
-            removing.kind === 'where-is-it'
-              ? removing.visibility === 'family'
-                ? 'This removes the collection from Family widgets for everyone. Saved items and photos remain in database history.'
-                : 'Saved items and photos remain in database history.'
-              : removing.visibility === 'family'
-                ? 'This removes the installation from Family widgets for everyone. Saved trials, suggestions and replies remain in database history.'
-                : 'Its saved trials remain in database history.'
+            removing.kind === 'fuel-prices'
+              ? 'This removes your personal Fuel Prices tool. Searches aren’t saved.'
+              : removing.kind === 'where-is-it'
+                ? removing.visibility === 'family'
+                  ? 'This removes the collection from Family widgets for everyone. Saved items and photos remain in database history.'
+                  : 'Saved items and photos remain in database history.'
+                : removing.visibility === 'family'
+                  ? 'This removes the installation from Family widgets for everyone. Saved trials, suggestions and replies remain in database history.'
+                  : 'Its saved trials remain in database history.'
           }
           busy={pending}
           error={error}

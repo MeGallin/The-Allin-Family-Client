@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { ShieldAlert } from 'lucide-react'
 import { useId } from 'react'
 import { useFoodAlerts } from '../../../features/food-alerts/useFoodAlerts'
@@ -30,7 +31,7 @@ export function FoodAlerts() {
       />
       {isLoading ? (
         <p className="alert-briefing__status" role="status">
-          Checking the latest food alerts…
+          <Spinner /> Checking the latest food alerts…
         </p>
       ) : (
         <>
@@ -45,9 +46,13 @@ export function FoodAlerts() {
                 onClick={() => void refetch()}
                 disabled={isFetching}
               >
+                {isFetching && <Spinner />}
                 {isFetching ? 'Checking…' : 'Try again'}
               </button>
             </p>
+          )}
+          {isFetching && !unavailable && !stale && (
+            <Spinner label="Checking the latest food alerts…" />
           )}
           {!!alerts?.length && (
             <Accordion

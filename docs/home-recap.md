@@ -111,3 +111,9 @@ These are parent-observed measurements, not Cody browser checks. Populated rows
 and long-list scrolling, other themes/zoom and multi-account/concurrency remain
 unverified. The build already passed after the final CSS change; this checkpoint
 changes documentation only. No additional build/tests or release actions.
+
+## Personal fuel prices
+
+For an active private Fuel Prices installation with a saved weather town, the recap can include qualifying changes in the latest fresh lowest E10 or B7 price. Opening the link goes to that widget and grade. Mark fuel reviewed advances the displayed fuel comparisons in this browser and leaves the server-backed calendar and shopping cursor alone. Fuel changes contain no family activity.
+
+See [Fuel Prices](fuel-prices.md) for location, radius, threshold and storage details.

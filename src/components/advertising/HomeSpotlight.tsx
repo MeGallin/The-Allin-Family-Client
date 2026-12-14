@@ -10,6 +10,7 @@ import { advertDestinations } from '../../features/advertising/destinations'
 import { getAdvertSnapshot } from '../../services/advertising-api'
 import { ApiError } from '../../services/api-client'
 import { AdvertCard } from './AdvertCard'
+import { Spinner } from '../ui/Spinner'
 import type { AdvertSnapshot } from '../../features/advertising/types'
 import { prepareAdvertImage } from '../../features/advertising/prepare-image'
 import {
@@ -36,6 +37,7 @@ export function HomeSpotlight() {
   const [expiryTick, setExpiryTick] = useState(0)
   const expired = Boolean(current?.validUntil && current.validUntil * 1000 <= Date.now())
   const [checking, setChecking] = useState(false)
+  const [refreshing, setRefreshing] = useState<'details' | 'artwork' | null>(null)
   const [feedback, setFeedback] = useState('')
   const [safetyKnown, setSafetyKnown] = useState(false)
   const clickAbort = useRef<AbortController | null>(null)
@@ -81,6 +83,7 @@ export function HomeSpotlight() {
         if (image) {
           const key = userId + ':' + generation + ':' + image.id
           if (!cachedAdvertImage(key)) {
+            setRefreshing('artwork')
             const url = await prepareAdvertImage(image.id, abort.signal)
             staged = { key, url }
           }
@@ -112,6 +115,7 @@ export function HomeSpotlight() {
   useEffect(() => {
     setSafetyKnown(false)
     setChecking(false)
+    setRefreshing(null)
     setFeedback('')
     if (!userId) return
     let stopped = false
@@ -122,6 +126,7 @@ export function HomeSpotlight() {
       active = abort
       const requestId = ++serial.current
       const epoch = advertImageSessionEpoch()
+      setRefreshing('details')
       void getAdvertSnapshot(abort.signal)
         .then((snapshot) =>
           stopped
@@ -136,13 +141,17 @@ export function HomeSpotlight() {
           if (!stopped && !abort.signal.aborted) safetyFailure(error, requestId, epoch)
         })
         .finally(() => {
-          if (active === abort) active = null
+          if (active === abort) {
+            active = null
+            if (!stopped) setRefreshing(null)
+          }
         })
     }
     const visibility = () => {
       if (document.hidden) {
         active?.abort()
         active = null
+        setRefreshing(null)
       } else refresh()
     }
     refresh()
@@ -169,6 +178,8 @@ export function HomeSpotlight() {
     )
     return () => clearTimeout(timeout)
   }, [current, expiryTick])
+  const refreshStatus =
+    refreshing === 'artwork' ? 'Loading spotlight artwork' : 'Checking feature spotlight'
   if (
     !user ||
     !enabled ||
@@ -177,7 +188,12 @@ export function HomeSpotlight() {
     expired ||
     references[current.payload.featureId] !== current.featureHash
   )
-    return null
+    return user &&
+      refreshing &&
+      !checking &&
+      (observedVersion < 0 || current || refreshing === 'artwork') ? (
+      <Spinner label={refreshStatus} />
+    ) : null
   const destination = advertDestinations[current.payload.ctaId]
   if (!destination) return null
   async function follow() {
@@ -187,6 +203,7 @@ export function HomeSpotlight() {
     const requestId = ++serial.current
     const epoch = advertImageSessionEpoch()
     setChecking(true)
+    setRefreshing(null)
     setFeedback('')
     let metadataKnown = false
     try {
@@ -227,10 +244,17 @@ export function HomeSpotlight() {
           type="button"
           className="secondary"
           disabled={checking}
+          aria-busy={checking}
           onClick={() => void follow()}
         >
+          {checking && <Spinner size="xs" />}{' '}
           {checking ? 'Checking…' : current.image ? destination.shortLabel : destination.label}
         </button>
+        {refreshing && !checking && (
+          <span className="home-spotlight__refresh">
+            <Spinner size="xs" label={refreshStatus} />
+          </span>
+        )}
       </AdvertCard>
       {feedback && <p role="status">{feedback}</p>}
     </div>

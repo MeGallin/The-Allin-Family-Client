@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { format } from 'date-fns'
 import { Link } from 'react-router'
 import { Modal } from '../../ui/Modal'
@@ -13,6 +14,7 @@ export function CalendarEventSelection({
   reason,
   unavailable,
   loading,
+  refreshing,
   retryDisabled,
   onRetry,
   onClose,
@@ -26,6 +28,7 @@ export function CalendarEventSelection({
   reason: string
   unavailable: boolean
   loading: boolean
+  refreshing: boolean
   retryDisabled: boolean
   onRetry: () => void
   onClose: () => void
@@ -47,12 +50,14 @@ export function CalendarEventSelection({
       ) : unavailable ? (
         <>
           <p role="alert">Calendar details are unavailable. Try again to load this event.</p>
-          <button type="button" disabled={retryDisabled} onClick={onRetry}>
+          <button type="button" disabled={retryDisabled || refreshing} onClick={onRetry}>
+            {refreshing && <Spinner />}
             Try again
           </button>
         </>
       ) : (
         <>
+          {refreshing && <Spinner label="Refreshing the selected calendar event…" />}
           {reason && (
             <p className="note" role="status">
               {reason}

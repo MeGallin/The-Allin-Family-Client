@@ -132,7 +132,9 @@
   container-type: inline-size;
   margin-block: var(--space-2) var(--space-5);
 }
-.week-planner__days li {
+.week-planner__days > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   scroll-snap-align: start;
 }

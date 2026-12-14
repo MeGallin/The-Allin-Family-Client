@@ -26,7 +26,7 @@ import './PollsPage.css'
 const PollComposer = lazy(() => import('../../components/family/polls/PollComposer'))
 const PollRemoval = lazy(() => import('../../components/family/polls/PollRemoval'))
 export default function PollsPage({ embedded = false }: { embedded?: boolean }) {
-  const { polls, loading, pending, error, feedback, refresh, clearError } = usePolls()
+  const { polls, loading, refreshing, pending, error, feedback, refresh, clearError } = usePolls()
   const now = useNow()
   const user = useAppSelector((state) => state.auth.user)
   const { params, update } = useUrlFilters()
@@ -160,8 +160,9 @@ export default function PollsPage({ embedded = false }: { embedded?: boolean }) 
         )}
         <CollectionToolbar
           label="Refresh polls"
-          busy={pending}
-          feedback={pending ? 'Saving…' : feedback}
+          busy={pending || loading}
+          refreshing={!loading && refreshing}
+          feedback={feedback}
           onRefresh={refresh}
         >
           <p className="note">

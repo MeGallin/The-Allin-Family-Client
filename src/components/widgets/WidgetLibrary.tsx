@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FOCUS_PATH } from '../../features/focus-timer/types'
@@ -46,6 +47,8 @@ function StoreSection({
 export function WidgetLibrary({
   onAdd,
   onAddWhere,
+  onAddFuel,
+  fuelRemoving = false,
   onShow,
   pending = false,
   installations,
@@ -58,7 +61,9 @@ export function WidgetLibrary({
 }: {
   onAdd: () => void
   onAddWhere: () => void
-  onShow: (widget: FamilyWidget) => void
+  onAddFuel?: () => void
+  fuelRemoving?: boolean
+  onShow: (widget: FamilyWidget) => void | Promise<boolean>
   pending?: boolean
   installations: FamilyWidget[]
   loading: boolean
@@ -92,6 +97,15 @@ export function WidgetLibrary({
     onInstall: () => void
   }
 }) {
+  const [showing, setShowing] = useState<{ id: string; fromList: boolean }>()
+  async function show(widget: FamilyWidget, fromList = false) {
+    setShowing({ id: widget.id, fromList })
+    try {
+      await onShow(widget)
+    } finally {
+      setShowing(undefined)
+    }
+  }
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [resultStatus, setResultStatus] = useState('')
@@ -148,13 +162,44 @@ export function WidgetLibrary({
         className="pill-action"
         disabled={!ready || pending}
         aria-label={'Show ' + title + ' on shelf'}
-        onClick={() => onShow(widget)}
+        onClick={() => void show(widget)}
       >
+        {showing?.id === widget.id && !showing.fromList && <Spinner size="xs" />}
         SHOW ON SHELF
       </button>
     )
   }
   function action(app: WidgetStoreApp) {
+    if (app.id === 'fuel') {
+      const installed = installations.find((widget) => widget.kind === 'fuel-prices')
+      return installed ? (
+        installed.hidden ? (
+          showAction(installed, app.title)
+        ) : (
+          <Link
+            className="pill-action"
+            to={widgetInstallationPath(installed)}
+            aria-label="Open Fuel Prices"
+            onClick={() => setSelected(null)}
+          >
+            OPEN
+          </Link>
+        )
+      ) : (
+        <button
+          type="button"
+          className="pill-action"
+          disabled={!ready || pending || fuelRemoving}
+          aria-label="Install Fuel Prices"
+          onClick={() => {
+            setSelected(null)
+            onAddFuel?.()
+          }}
+        >
+          {fuelRemoving ? 'REMOVING' : 'INSTALL'}
+        </button>
+      )
+    }
     if (app.id === 'where') {
       const available = installations.filter((widget) => widget.kind === 'where-is-it')
       const visible = available.find((widget) => !widget.hidden)
@@ -272,26 +317,36 @@ export function WidgetLibrary({
           <span className="app-name">{app.title}</span>
           <span className="app-subtitle">{app.subtitle}</span>
           <span className="app-scope">
-            {app.id === 'where'
-              ? installations.some((widget) => widget.kind === 'where-is-it')
-                ? 'Installed · Personal or family'
-                : 'Available · Personal or family'
-              : app.id === 'dinner'
-                ? dinnerStatus
-                : app.id === 'nonograms' ||
-                    app.id === 'sudoku' ||
-                    app.id === 'word' ||
-                    app.id === 'focus'
-                  ? personalFor(app.id)?.installed
-                    ? 'Installed · Personal'
-                    : personalFor(app.id)?.removing
-                      ? 'Removal pending · Undo available'
-                      : personalFor(app.id)?.ready
-                        ? 'Available · Personal only'
-                        : personalFor(app.id)?.loading
-                          ? 'Checking installation…'
-                          : 'Installation status unavailable'
-                  : 'Installed · Shared family tool'}
+            {app.id === 'fuel'
+              ? !ready
+                ? loading
+                  ? 'Checking installation…'
+                  : 'Installation status unavailable'
+                : installations.some((widget) => widget.kind === 'fuel-prices')
+                  ? 'Installed · Personal'
+                  : fuelRemoving
+                    ? 'Removal pending · Undo available'
+                    : 'Available · Personal only'
+              : app.id === 'where'
+                ? installations.some((widget) => widget.kind === 'where-is-it')
+                  ? 'Installed · Personal or family'
+                  : 'Available · Personal or family'
+                : app.id === 'dinner'
+                  ? dinnerStatus
+                  : app.id === 'nonograms' ||
+                      app.id === 'sudoku' ||
+                      app.id === 'word' ||
+                      app.id === 'focus'
+                    ? personalFor(app.id)?.installed
+                      ? 'Installed · Personal'
+                      : personalFor(app.id)?.removing
+                        ? 'Removal pending · Undo available'
+                        : personalFor(app.id)?.ready
+                          ? 'Available · Personal only'
+                          : personalFor(app.id)?.loading
+                            ? 'Checking installation…'
+                            : 'Installation status unavailable'
+                    : 'Installed · Shared family tool'}
           </span>
         </button>
         {action(app)}
@@ -327,6 +382,7 @@ export function WidgetLibrary({
       <p role="status" className="sr-only">
         {resultStatus}
       </p>
+      {loading && <Spinner label="Checking saved widget installations…" />}
       {category === 'all' && !query.trim() && (
         <HorizontalScroll className="store-features" label="Featured widgets">
           <div className="feature-shelf">
@@ -460,28 +516,40 @@ export function WidgetLibrary({
               : ready
           }
           visibility={
-            selected.id === 'nonograms' ||
-            selected.id === 'sudoku' ||
-            selected.id === 'word' ||
-            selected.id === 'focus'
+            selected.id === 'fuel'
               ? 'Personal only'
-              : undefined
+              : selected.id === 'nonograms' ||
+                  selected.id === 'sudoku' ||
+                  selected.id === 'word' ||
+                  selected.id === 'focus'
+                ? 'Personal only'
+                : undefined
           }
           availability={
-            selected.id === 'nonograms' ||
-            selected.id === 'sudoku' ||
-            selected.id === 'word' ||
-            selected.id === 'focus'
-              ? !personalFor(selected.id)?.ready
-                ? personalFor(selected.id)?.loading
+            selected.id === 'fuel'
+              ? !ready
+                ? loading
                   ? 'Checking status'
                   : 'Status unavailable'
-                : personalFor(selected.id)!.installed
+                : installations.some((widget) => widget.kind === 'fuel-prices')
                   ? 'Installed'
-                  : personalFor(selected.id)!.removing
+                  : fuelRemoving
                     ? 'Removal pending'
                     : 'Available'
-              : undefined
+              : selected.id === 'nonograms' ||
+                  selected.id === 'sudoku' ||
+                  selected.id === 'word' ||
+                  selected.id === 'focus'
+                ? !personalFor(selected.id)?.ready
+                  ? personalFor(selected.id)?.loading
+                    ? 'Checking status'
+                    : 'Status unavailable'
+                  : personalFor(selected.id)!.installed
+                    ? 'Installed'
+                    : personalFor(selected.id)!.removing
+                      ? 'Removal pending'
+                      : 'Available'
+                : undefined
           }
           loading={
             selected.id === 'nonograms' ||
@@ -492,7 +560,8 @@ export function WidgetLibrary({
               : loading
           }
           action={action(selected)}
-          onShow={onShow}
+          onShow={(widget) => void show(widget, true)}
+          showing={showing?.fromList ? showing.id : undefined}
           pending={pending}
           onClose={() => setSelected(null)}
           onInstall={

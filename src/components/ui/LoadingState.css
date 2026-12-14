@@ -7,17 +7,6 @@
   padding: var(--space-5);
   color: var(--color-text-muted);
 }
-.loading-state__spinner {
+.loading-state > .spinner {
   color: var(--color-accent);
-  animation: loading-spin var(--motion-loading) linear infinite;
-}
-@keyframes loading-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .loading-state__spinner {
-    animation: none;
-  }
 }

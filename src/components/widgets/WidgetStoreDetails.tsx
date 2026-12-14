@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
@@ -16,6 +17,7 @@ export function WidgetStoreDetails({
   loading,
   action,
   onShow,
+  showing,
   pending,
   onClose,
   onInstall,
@@ -28,6 +30,7 @@ export function WidgetStoreDetails({
   loading: boolean
   action: ReactNode
   onShow: (widget: FamilyWidget) => void
+  showing?: string
   pending: boolean
   onClose: () => void
   onInstall: () => void
@@ -102,17 +105,19 @@ export function WidgetStoreDetails({
               </div>
               <WidgetPreviewArt id={app.id} />
               <p>
-                {index === 0
-                  ? app.subtitle
-                  : app.id === 'dinner' || app.id === 'where'
-                    ? app.id === 'where'
-                      ? 'Names and locations, easy to find.'
-                      : 'Private ideas. Shared dinner choices.'
-                    : app.availability === 'installed'
-                      ? 'One shared family tool.'
-                      : app.availability === 'proposed'
-                        ? 'A future idea — not yet available.'
-                        : 'Your personal game, saved for you.'}
+                {app.id === 'fuel'
+                  ? 'Personal searches. Reported prices.'
+                  : index === 0
+                    ? app.subtitle
+                    : app.id === 'dinner' || app.id === 'where'
+                      ? app.id === 'where'
+                        ? 'Names and locations, easy to find.'
+                        : 'Private ideas. Shared dinner choices.'
+                      : app.availability === 'installed'
+                        ? 'One shared family tool.'
+                        : app.availability === 'proposed'
+                          ? 'A future idea — not yet available.'
+                          : 'Your personal game, saved for you.'}
               </p>
             </div>
           ))}
@@ -141,6 +146,7 @@ export function WidgetStoreDetails({
                           onClick={() => onShow(widget)}
                           aria-label={'Show ' + widget.title + ' on shelf'}
                         >
+                          {showing === widget.id && <Spinner />}
                           Show on shelf
                         </button>
                       </>

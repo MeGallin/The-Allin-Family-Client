@@ -30,6 +30,7 @@ describe('memory deep-link read failures', () => {
       })
       render(<RouterProvider router={router} />)
       expect(screen.queryByText(/no longer available/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Try again' }).querySelector('.spinner')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
       expect(state.refresh).toHaveBeenCalledOnce()
       expect(router.state.location.search).toBe('?' + kind + '=999')
@@ -38,10 +39,17 @@ describe('memory deep-link read failures', () => {
       expect(
         (screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement).disabled,
       ).toBe(true)
+      expect(
+        screen.getByRole('button', { name: 'Try again' }).querySelector('.spinner'),
+      ).toBeTruthy()
+      expect(
+        screen.getByRole('button', { name: 'Refresh memories' }).querySelector('.spinner'),
+      ).toBeNull()
       state.error = state.readError = ''
       state.refreshing = false
       await act(() => router.navigate(router.state.location))
       expect(screen.getByText(/no longer available/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     },
   )
 })

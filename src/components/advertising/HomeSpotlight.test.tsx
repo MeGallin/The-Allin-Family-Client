@@ -82,6 +82,35 @@ beforeEach(() => {
   api.getAdvertSnapshot.mockReset()
   api.getAdvertSnapshot.mockResolvedValue(snapshot())
 })
+it('shows separate request progress for the first load and a spotlight action', async () => {
+  let deliver: (value: AdvertSnapshot) => void = () => undefined
+  api.getAdvertSnapshot.mockImplementationOnce(
+    () =>
+      new Promise<AdvertSnapshot>((resolve) => {
+        deliver = resolve
+      }),
+  )
+  mount()
+  expect(screen.getByRole('status', { name: 'Checking feature spotlight' })).toBeTruthy()
+  await act(async () => deliver(snapshot()))
+  const button = await screen.findByRole('button', { name: 'Explore Shopping List' })
+  expect(screen.queryByRole('status', { name: 'Checking feature spotlight' })).toBeNull()
+  api.getAdvertSnapshot.mockImplementationOnce(
+    () =>
+      new Promise<AdvertSnapshot>((resolve) => {
+        deliver = resolve
+      }),
+  )
+  fireEvent.click(button)
+  expect(screen.getByRole('button', { name: 'Checking…' }).getAttribute('aria-busy')).toBe('true')
+  expect(screen.getByRole('heading', { name: current.payload.headline })).toBeTruthy()
+  expect(screen.queryByRole('status', { name: 'Checking feature spotlight' })).toBeNull()
+  await act(async () => deliver(snapshot()))
+  expect(
+    screen.getByRole('button', { name: 'Explore Shopping List' }).getAttribute('aria-busy'),
+  ).toBe('false')
+})
+
 it('renders an authenticated snapshot and follows B across a Home remount', async () => {
   const first = mount()
   await screen.findByRole('heading', { name: current.payload.headline })

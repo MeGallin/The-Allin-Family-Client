@@ -8,6 +8,7 @@ import { useOnline } from '../../../hooks/useOnline'
 import { useNow } from '../../../hooks/useNow'
 import { mealToday, shiftMealDay, formatMealDate } from '../../../features/widgets/meal-calendar'
 import { builtinWidgetPath } from '../../../features/widgets/builtin-widgets'
+import { Spinner } from '../../ui/Spinner'
 import { Icon } from '../../ui/Icon'
 import { WidgetAppIcon } from '../../widgets/WidgetStoreArt'
 import { HomeDataError } from './HomeDataError'
@@ -51,7 +52,11 @@ export function HomeJobsSummary() {
     .filter((j) => j.targetDate && j.targetDate >= today)
     .sort((a, b) => a.targetDate!.localeCompare(b.targetDate!))[0]
   return (
-    <section aria-label="Household jobs summary" className="home-index-item" aria-busy={loading}>
+    <section
+      aria-label="Household jobs summary"
+      className="home-index-item"
+      aria-busy={query.isFetching || loading}
+    >
       {!online ? (
         <div className="home-data-error" role="alert">
           <p>{error}</p>
@@ -59,6 +64,7 @@ export function HomeJobsSummary() {
       ) : (
         <HomeDataError
           error={error}
+          busy={query.isFetching}
           retry={() => {
             if (!query.isUninitialized) void query.refetch()
           }}
@@ -105,7 +111,12 @@ export function HomeJobsSummary() {
           )}
         </span>
         <span className="home-index-row__action">
-          Open <Icon icon={ArrowUpRight} />
+          Open{' '}
+          {query.isFetching ? (
+            <Spinner size="md" label="Checking household jobs" />
+          ) : (
+            <Icon icon={ArrowUpRight} />
+          )}
         </span>
       </Link>
     </section>

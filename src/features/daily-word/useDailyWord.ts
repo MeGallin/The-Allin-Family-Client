@@ -23,10 +23,10 @@ export function useDailyWord() {
   const data = query.data?.ownerId === ownerId ? query.data : undefined
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
   const reset = mutation.reset
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
     reset()
     if (ownerId)
-      void dispatch(
+      await dispatch(
         dailyWordApi.endpoints.getDailyWord.initiate(ownerId, {
           subscribe: false,
           forceRefetch: true,
@@ -40,6 +40,7 @@ export function useDailyWord() {
     installed: !!data?.installed,
     pending: ui.busy,
     feedback: ui.feedback,
+    refreshing: query.isFetching,
     loading: online && !data && (query.isUninitialized || query.isLoading),
     offline: !online,
     failure,

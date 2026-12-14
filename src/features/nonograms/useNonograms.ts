@@ -34,6 +34,7 @@ export function useNonograms() {
     known: !!data,
     offline: !online,
     pending: ui.busy,
+    refreshing: query.isFetching,
     loading: online && !data && (query.isUninitialized || query.isLoading),
     failure,
     error:

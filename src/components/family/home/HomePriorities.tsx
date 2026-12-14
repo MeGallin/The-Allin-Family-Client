@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
+import { Spinner } from '../../ui/Spinner'
 import { usePolls } from '../../../features/polls/usePolls'
 import { useShopping } from '../../../features/shopping/useShopping'
 import { homePolls } from '../../../features/family/home-view'
@@ -17,6 +18,8 @@ import './HomePriorities.css'
 export function HomePriorities({ children }: { children?: ReactNode }) {
   const polls = usePolls()
   const shopping = useShopping()
+  const pollsRefreshing = polls.refreshing
+  const shoppingRefreshing = shopping.refreshing
   const { open, nextClosing, recentResult, awaitingVote } = homePolls(polls.polls, useNow())
   // Feature the soonest cutoff so the question and countdown always refer to one poll.
   const poll = nextClosing ?? recentResult
@@ -37,7 +40,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
             aria-label="Family polls"
             className="home-index-item"
           >
-            <HomeDataError error={polls.error} retry={polls.refresh} />
+            <HomeDataError error={polls.error} retry={polls.refresh} busy={pollsRefreshing} />
             <Link
               to={poll ? pollLink(poll) : builtinWidgetPath('polls')}
               className="home-index-row"
@@ -81,12 +84,21 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                 )}
               </span>
               <span className="home-index-row__action">
-                Open <Icon icon={ArrowUpRight} />
+                Open{' '}
+                {pollsRefreshing ? (
+                  <Spinner size="md" label="Checking polls" />
+                ) : (
+                  <Icon icon={ArrowUpRight} />
+                )}
               </span>
             </Link>
           </section>
           <section aria-label="Shopping summary" className="home-index-item">
-            <HomeDataError error={shopping.error} retry={shopping.refresh} />
+            <HomeDataError
+              error={shopping.error}
+              retry={shopping.refresh}
+              busy={shoppingRefreshing}
+            />
             <Link to={builtinWidgetPath('shopping', 'show=needed')} className="home-index-row">
               <WidgetAppIcon id="shopping" compact />
               <span className="home-index-row__label">
@@ -121,7 +133,12 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                 )}
               </span>
               <span className="home-index-row__action">
-                Open <Icon icon={ArrowUpRight} />
+                Open{' '}
+                {shoppingRefreshing ? (
+                  <Spinner size="md" label="Checking shopping" />
+                ) : (
+                  <Icon icon={ArrowUpRight} />
+                )}
               </span>
             </Link>
           </section>

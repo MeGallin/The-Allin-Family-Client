@@ -1,0 +1,9 @@
+.action-indicator {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}

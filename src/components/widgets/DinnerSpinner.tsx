@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, LockKeyhole, RotateCw, Send } from 'lucide-react'
 import type { DinnerSpin, FamilyWidget } from '../../features/widgets/types'
@@ -28,6 +29,7 @@ export function DinnerSpinner({
     [animating, setAnimating] = useState(false)
   const [displayed, setDisplayed] = useState(widget.spins[0])
   const [spinError, setSpinError] = useState('')
+  const [requestPending, setRequestPending] = useState(false)
   const [repeated, setRepeated] = useState(false)
   const [publishing, setPublishing] = useState<DinnerSpin | null>(null)
   const retry = useRef<{ version: number; key: string } | null>(null)
@@ -60,12 +62,14 @@ export function DinnerSpinner({
     if (disabled || running.current || widget.meals.length < 2) return
     running.current = true
     setAnimating(true)
+    setRequestPending(true)
     setSpinError('')
     try {
       if (!retry.current || retry.current.version !== widget.version)
         retry.current = { version: widget.version, key: crypto.randomUUID() }
       const selection = await onSpin(retry.current.key)
       if (!mounted.current) return
+      setRequestPending(false)
       if (!selection) {
         running.current = false
         setAnimating(false)
@@ -90,6 +94,7 @@ export function DinnerSpinner({
       )
     } catch {
       if (mounted.current) {
+        setRequestPending(false)
         running.current = false
         setAnimating(false)
         setSpinError(
@@ -157,7 +162,7 @@ export function DinnerSpinner({
               disabled={disabled || animating || widget.meals.length < 2}
               onClick={() => void spin()}
             >
-              <Icon icon={RotateCw} />
+              {requestPending ? <Spinner /> : <Icon icon={RotateCw} />}
               {animating ? 'Choosing dinner…' : displayed ? 'Spin again' : 'Spin for dinner'}
             </button>
             {onViewMeals && (

@@ -283,3 +283,6 @@
 .advert-campaign__details {
   margin-top: var(--space-3);
 }
+.home-spotlight__refresh {
+  margin-inline-start: var(--space-2);
+}

@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useAppDispatch } from '../../app/store-hooks'
 import { nonogramAccepted } from '../../features/nonograms/nonograms-ui-slice'
 import { useRef, useState } from 'react'
@@ -70,6 +71,7 @@ export default function NonogramInstall({
             })
           }
         >
+          {game.pending && <Spinner />}
           Retry installation
         </button>
       )}
@@ -91,6 +93,7 @@ export default function NonogramInstall({
             }
           }}
         >
+          {refreshing && <Spinner />}
           Refresh installation status
         </button>
       )}
@@ -102,7 +105,8 @@ export default function NonogramInstall({
           }
           onClick={() => void install()}
         >
-          {game.pending ? 'Preparing puzzle…' : 'Install personal Nonograms'}
+          {game.pending && !game.ui.uncertain && <Spinner />}
+          {game.pending && !game.ui.uncertain ? 'Preparing puzzle…' : 'Install personal Nonograms'}
         </button>
         <button
           type="button"

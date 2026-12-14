@@ -1,3 +1,7 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
+import { RefreshCw } from 'lucide-react'
+import { ActionIndicator } from '../ui/ActionIndicator'
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDailyWord } from '../../features/daily-word/useDailyWord'
@@ -109,7 +113,14 @@ export default function DailyWordWorkspace({ onInstall }: { onInstall: () => voi
           >
             Install personal Daily Word
           </button>
-          <button type="button" className="secondary" onClick={word.refresh}>
+          <button
+            type="button"
+            className="secondary"
+            onClick={word.refresh}
+            disabled={word.refreshing}
+            aria-busy={word.refreshing || undefined}
+          >
+            <ActionIndicator busy={word.refreshing} icon={RefreshCw} />
             Refresh
           </button>
         </div>
@@ -117,6 +128,8 @@ export default function DailyWordWorkspace({ onInstall }: { onInstall: () => voi
     )
   return <DailyWordBoard initial={word.data} word={word} onInstall={onInstall} />
 }
+type WordControl = 'guess' | 'keypad' | 'share' | 'retry'
+
 function DailyWordBoard({
   initial,
   word,
@@ -132,10 +145,20 @@ function DailyWordBoard({
   const [announcement, setAnnouncement] = useState('')
   const [remove, setRemove] = useState(false)
   const [unresolved, setUnresolved] = useState(false)
+  const [writingFrom, setWritingFrom] = useState<WordControl | null>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
+  const refreshButton = useRef<HTMLButtonElement>(null)
+  const resultMessage = useRef<HTMLDivElement>(null)
+  const writing = word.pending || !!writingFrom
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'workspace' | 'status'>(
+    word.refresh,
+    writing || word.offline || word.refreshing,
+    refreshButton,
+  )
   const request = useRef<{ action: WordWrite['action']; body: object } | null>(null)
   const input = useRef<HTMLInputElement>(null),
     now = useNow()
-  const guard = useDraftGuard(!!draft || !!request.current, word.pending)
+  const guard = useDraftGuard(!!draft || !!request.current, writing)
   const latest = word.data
   const changedDay = !!latest && latest.day !== board.day
   const conflict =
@@ -145,7 +168,7 @@ function DailyWordBoard({
   const removal = word.removals['daily-word']
   const uncertain = !!request.current && unresolved
   const locked =
-    word.pending ||
+    writing ||
     word.offline ||
     !!removal ||
     changedDay ||
@@ -179,14 +202,14 @@ function DailyWordBoard({
     request.current = null
     word.clearError()
   }
-  async function send(action: WordWrite['action'], retry = false) {
-    if (word.pending || word.offline || removal) return
-    if (action === 'guess' && !retry && draft.length !== 5) {
+  async function send(action: WordWrite['action'], from: WordControl) {
+    if (writing || word.offline || removal) return
+    if (action === 'guess' && from !== 'retry' && draft.length !== 5) {
       setMessage('Enter five letters before submitting.')
       input.current?.focus()
       return
     }
-    if (!retry)
+    if (from !== 'retry')
       request.current = {
         action,
         body: {
@@ -199,37 +222,44 @@ function DailyWordBoard({
       }
     const pending = request.current
     if (!pending) return
+    setWritingFrom(from)
     setUnresolved(true)
-    const result = await word.write(pending.action, pending.body)
-    const receipt = result?.receipt
-    if (result?.failure && result.failure.status > 0 && result.failure.status < 500)
-      setUnresolved(false)
-    if (receipt) {
-      setUnresolved(false)
-      request.current = null
-      if (pending.action === 'guess') {
-        setDraft('')
-        const accepted = receipt.progress?.guesses.at(-1)
-        setMessage(
-          accepted
-            ? `${accepted.word.toUpperCase()} saved · ${receipt.progress!.guesses.length} / 6`
-            : 'Your guess is saved.',
-        )
-        setAnnouncement(
-          accepted
-            ? `${accepted.word.toUpperCase()} saved. ${accepted.marks.map((mark, i) => `${accepted.word[i].toUpperCase()}: ${descriptions[mark]}`).join('; ')}.`
-            : 'Your guess is saved.',
-        )
-        input.current?.focus()
-      } else {
-        setAnnouncement('')
-        setMessage(
-          pending.action === 'share'
-            ? 'Your finished result is shared.'
-            : 'Your result is private again.',
-        )
+    try {
+      const result = await word.write(pending.action, pending.body)
+      const receipt = result?.receipt
+      if (result?.failure && result.failure.status > 0 && result.failure.status < 500)
+        setUnresolved(false)
+      if (receipt) {
+        setUnresolved(false)
+        request.current = null
+        if (pending.action === 'guess') {
+          setDraft('')
+          const accepted = receipt.progress?.guesses.at(-1)
+          setMessage(
+            accepted
+              ? `${accepted.word.toUpperCase()} saved · ${receipt.progress!.guesses.length} / 6`
+              : 'Your guess is saved.',
+          )
+          setAnnouncement(
+            accepted
+              ? `${accepted.word.toUpperCase()} saved. ${accepted.marks.map((mark, i) => `${accepted.word[i].toUpperCase()}: ${descriptions[mark]}`).join('; ')}.`
+              : 'Your guess is saved.',
+          )
+          input.current?.focus()
+        } else {
+          if (from === 'retry' && document.activeElement === retryButton.current)
+            resultMessage.current?.focus({ preventScroll: true })
+          setAnnouncement('')
+          setMessage(
+            pending.action === 'share'
+              ? 'Your finished result is shared.'
+              : 'Your result is private again.',
+          )
+        }
+        // The hook refreshed current server state; immutable receipts may describe an older revision/day.
       }
-      // The hook refreshed current server state; immutable receipts may describe an older revision/day.
+    } finally {
+      setWritingFrom(null)
     }
   }
   function loadLatest() {
@@ -270,6 +300,7 @@ function DailyWordBoard({
   return (
     <ContentSurface className="daily-word">
       <header className="dw-heading">
+        {word.refreshing && !refreshingFrom && <Spinner label="Refreshing Daily Word…" />}
         <div>
           <p className="eyebrow">A little room for word play</p>
           <h2>Daily Word</h2>
@@ -348,7 +379,7 @@ function DailyWordBoard({
             <form
               onSubmit={(event) => {
                 event.preventDefault()
-                if (!locked) void send('guess')
+                if (!locked) void send('guess', 'guess')
               }}
               className="dw-entry"
             >
@@ -368,8 +399,14 @@ function DailyWordBoard({
                   readOnly={locked}
                   aria-describedby="dw-irreversible"
                 />
-                <button type="submit" disabled={locked || draft.length !== 5}>
-                  {word.pending ? 'Saving…' : 'Enter guess'}
+                <button
+                  type="submit"
+                  disabled={(locked || draft.length !== 5) && writingFrom !== 'guess'}
+                  aria-disabled={writingFrom === 'guess' || undefined}
+                  aria-busy={writingFrom === 'guess' || undefined}
+                >
+                  <ActionIndicator busy={writingFrom === 'guess'} />
+                  Enter guess
                 </button>
               </div>
             </form>
@@ -378,9 +415,9 @@ function DailyWordBoard({
             Each accepted guess is saved immediately and cannot be undone. Invalid or repeated words
             use no attempt.
           </p>
-          <div>
+          <div ref={resultMessage} tabIndex={-1}>
             {message ||
-              (word.pending
+              (writing
                 ? 'Saving your choice…'
                 : board.progress.finished
                   ? board.progress.solved
@@ -396,37 +433,52 @@ function DailyWordBoard({
               {word.error}
             </p>
           )}
-          {request.current && !word.pending && (word.failure || unresolved) && (
-            <div className="dw-notice">
-              <p>
-                {uncertain
-                  ? 'The response was not confirmed. Keep this word and retry the same request to find out whether it saved.'
-                  : 'Your typed word is kept. You can retry or load the latest board before continuing.'}
-              </p>
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={word.offline || !!removal}
-                  onClick={() => void send(request.current!.action, true)}
-                >
-                  Retry same request
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={word.refresh}
-                  disabled={word.offline}
-                >
-                  Refresh status
-                </button>
-                {!uncertain && (
-                  <button type="button" className="secondary" onClick={loadLatest}>
-                    Load latest board
+          {request.current &&
+            (writingFrom === 'retry' ||
+              refreshingFrom === 'status' ||
+              (!writing && (word.failure || unresolved))) && (
+              <div className="dw-notice">
+                <p>
+                  {writingFrom === 'retry'
+                    ? 'Checking the same request…'
+                    : uncertain
+                      ? 'The response was not confirmed. Keep this word and retry the same request to find out whether it saved.'
+                      : 'Your typed word is kept. You can retry or load the latest board before continuing.'}
+                </p>
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={(writing || word.offline || !!removal) && writingFrom !== 'retry'}
+                    ref={retryButton}
+                    aria-disabled={writingFrom === 'retry' || undefined}
+                    aria-busy={writingFrom === 'retry' || undefined}
+                    onClick={() => void send(request.current!.action, 'retry')}
+                  >
+                    <ActionIndicator busy={writingFrom === 'retry'} />
+                    Retry same request
                   </button>
-                )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={(event) => void refreshFrom('status', event.currentTarget)}
+                    disabled={
+                      (writing || word.offline || word.refreshing || !!refreshingFrom) &&
+                      refreshingFrom !== 'status'
+                    }
+                    aria-disabled={refreshingFrom === 'status' || undefined}
+                    aria-busy={refreshingFrom === 'status' || undefined}
+                  >
+                    <ActionIndicator busy={refreshingFrom === 'status'} icon={RefreshCw} />
+                    Refresh status
+                  </button>
+                  {!uncertain && (
+                    <button type="button" className="secondary" onClick={loadLatest}>
+                      Load latest board
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
           {!board.progress.finished && (
             <div className="dw-keyboard" role="group" aria-label="Letter keyboard">
               {rows.map((row) => (
@@ -461,9 +513,14 @@ function DailyWordBoard({
                 <button
                   type="button"
                   className="dw-wide-key"
-                  disabled={locked || draft.length !== 5}
-                  onClick={() => void send('guess')}
+                  disabled={(locked || draft.length !== 5) && writingFrom !== 'keypad'}
+                  aria-disabled={writingFrom === 'keypad' || undefined}
+                  aria-busy={writingFrom === 'keypad' || undefined}
+                  onClick={() => {
+                    if (!locked) void send('guess', 'keypad')
+                  }}
                 >
+                  <ActionIndicator busy={writingFrom === 'keypad'} />
                   Enter
                 </button>
               </div>
@@ -522,10 +579,14 @@ function DailyWordBoard({
               <button
                 type="button"
                 disabled={
-                  word.pending || word.offline || !!removal || changedDay || conflict || uncertain
+                  (writing || word.offline || !!removal || changedDay || conflict || uncertain) &&
+                  writingFrom !== 'share'
                 }
-                onClick={() => void send(board.progress.shared ? 'withdraw' : 'share')}
+                aria-disabled={writingFrom === 'share' || undefined}
+                aria-busy={writingFrom === 'share' || undefined}
+                onClick={() => void send(board.progress.shared ? 'withdraw' : 'share', 'share')}
               >
+                <ActionIndicator busy={writingFrom === 'share'} />
                 {board.progress.shared ? 'Withdraw shared result' : 'Share finished result'}
               </button>
             )}
@@ -535,9 +596,16 @@ function DailyWordBoard({
             <button
               type="button"
               className="secondary"
-              disabled={word.pending || word.offline}
-              onClick={word.refresh}
+              disabled={
+                (writing || word.offline || word.refreshing || !!refreshingFrom) &&
+                refreshingFrom !== 'workspace'
+              }
+              aria-disabled={refreshingFrom === 'workspace' || undefined}
+              aria-busy={refreshingFrom === 'workspace' || undefined}
+              ref={refreshButton}
+              onClick={() => void refreshFrom('workspace')}
             >
+              <ActionIndicator busy={refreshingFrom === 'workspace'} icon={RefreshCw} />
               Refresh
             </button>
             <button

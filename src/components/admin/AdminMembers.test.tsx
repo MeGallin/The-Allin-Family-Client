@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { RootState } from '../../app/store'
 import type { AdminMember, MemberResponse, MemberWrite } from '../../features/members/types'
@@ -82,6 +82,30 @@ beforeEach(() => {
   )
 })
 describe('one-time credentials remain until explicit acknowledgement', () => {
+  it('shows one pending control during password reset and clears it when the request settles', async () => {
+    let resolve: (value: MemberResponse | null) => void = () => undefined
+    const pending = new Promise<MemberResponse | null>((done) => {
+      resolve = done
+    })
+    fixture.dispatch.mockImplementation((action) =>
+      action.type === 'fixture-write' ? pending : action,
+    )
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit account for Fixture' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset password' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm password reset' }))
+    const reset = screen.getByRole('button', { name: 'Resetting…' })
+    expect(reset.getAttribute('aria-busy')).toBe('true')
+    expect(reset.querySelector('.spinner--xs')).toBeTruthy()
+    const save = screen.getByRole('button', { name: 'Save changes' })
+    expect(save.getAttribute('aria-busy')).toBe('false')
+    expect(save.querySelector('.spinner')).toBeNull()
+    await act(async () => resolve(null))
+    expect(
+      screen.getByRole('button', { name: 'Confirm password reset' }).querySelector('.spinner'),
+    ).toBeNull()
+  })
+
   it('focuses new credentials once and retains them through Add, Cancel and Edit', async () => {
     mount()
     await createCredential()

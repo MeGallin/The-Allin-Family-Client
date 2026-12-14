@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRef, useState, type PointerEvent } from 'react'
 import { GripVertical, Plus } from 'lucide-react'
@@ -10,6 +11,7 @@ import { useRemovals } from '../../features/removals/useRemovals'
 import { ContentSurface } from '../ui/ContentSurface'
 import { WidgetHelp } from '../ui/WidgetHelp'
 import { Modal } from '../ui/Modal'
+import { LoadingState } from '../ui/LoadingState'
 import { Icon } from '../ui/Icon'
 import { RemovalConfirmation } from '../removals/RemovalConfirmation'
 import { RemovalNotice } from '../removals/RemovalNotice'
@@ -51,6 +53,9 @@ export default function HouseholdJobs() {
   const [details, setDetails] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<HouseholdJob | null>(null)
   const [preview, setPreview] = useState<string[] | null>(null)
+  const [savingJob, setSavingJob] = useState<{ id: string; action: JobWrite['action'] } | null>(
+    null,
+  )
   const [orderMessage, setOrderMessage] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: string; pointerId: number; initial: string[]; ids: string[] } | null>(
@@ -82,7 +87,12 @@ export default function HouseholdJobs() {
     const signature = action + JSON.stringify(body)
     if (retry.current?.signature !== signature)
       retry.current = { signature, key: crypto.randomUUID() }
-    return save({ action, body: { ...body, requestKey: retry.current.key } })
+    setSavingJob({ id: job.id, action })
+    try {
+      return await save({ action, body: { ...body, requestKey: retry.current.key } })
+    } finally {
+      setSavingJob(null)
+    }
   }
   async function persist(ids: string[], initial: string[]) {
     if (movePending) {
@@ -270,10 +280,20 @@ export default function HouseholdJobs() {
           down buttons in job details.
         </p>
         <div role="status" className="note">
+          {busy && !detail && orderMessage === 'Saving order…' && <Spinner />}
           {orderNeedsRefresh[scope]
             ? 'Order was not confirmed. The previous order is shown. Refresh jobs before moving again.'
-            : orderMessage || feedback || (query.isFetching ? 'Refreshing jobs…' : '')}
+            : orderMessage || feedback}
         </div>
+        {!query.isLoading &&
+          query.isFetching &&
+          !error &&
+          !query.error &&
+          !orderNeedsRefresh[scope] && (
+            <p className="note" role="status">
+              <Spinner /> Refreshing jobs…
+            </p>
+          )}
         {(error || query.error || orderNeedsRefresh[scope]) && (
           <p className="error" role="alert">
             {'message' in (query.error ?? {})
@@ -282,12 +302,17 @@ export default function HouseholdJobs() {
                 (orderNeedsRefresh[scope]
                   ? 'Refresh the saved order to continue moving jobs.'
                   : 'Jobs could not be loaded.')}{' '}
-            <button className="secondary" disabled={busy} onClick={() => void query.refetch()}>
+            <button
+              className="secondary"
+              disabled={busy || query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              {!query.isLoading && query.isFetching && <Spinner />}
               Refresh jobs
             </button>
           </p>
         )}
-        {query.isLoading && <p role="status">Loading jobs…</p>}
+        {query.isLoading && <LoadingState label="Loading jobs…" />}
         {!online && (
           <p role="alert" className="error">
             You are offline. Reconnect before changing jobs.
@@ -358,6 +383,7 @@ export default function HouseholdJobs() {
                         disabled={pending || !!removals[job.id]}
                         onClick={() => void act('claim', job)}
                       >
+                        {savingJob?.id === job.id && savingJob.action === 'claim' && <Spinner />}
                         Claim
                       </button>
                     )}
@@ -366,6 +392,7 @@ export default function HouseholdJobs() {
                         disabled={pending || !!removals[job.id]}
                         onClick={() => void act('complete', job)}
                       >
+                        {savingJob?.id === job.id && savingJob.action === 'complete' && <Spinner />}
                         Done
                       </button>
                     )}
@@ -449,9 +476,11 @@ export default function HouseholdJobs() {
                     disabled={pending || !!removals[detail.id]}
                     onClick={() => void act('reopen', detail)}
                   >
+                    {savingJob?.id === detail.id && savingJob.action === 'reopen' && <Spinner />}
                     Reopen last completion
                   </button>
                 )}
+              {busy && orderMessage === 'Saving order…' && <Spinner label="Saving job order…" />}
               {!detail.done && (
                 <>
                   <button

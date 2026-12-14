@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useRef, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { useDailyWord } from '../../features/daily-word/useDailyWord'
@@ -55,6 +56,7 @@ export default function DailyWordInstall({
             if (result?.receipt?.installed) onInstalled()
           }}
         >
+          {word.pending && <Spinner />}
           {word.pending ? 'Installing…' : 'Install personal Daily Word'}
         </button>
         <button type="button" className="secondary" onClick={onClose} disabled={word.pending}>

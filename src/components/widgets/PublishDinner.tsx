@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { mealDateRange, mealToday } from '../../features/widgets/meal-calendar'
 import { useSearchParams } from 'react-router'
 import { useRef, useState, type FormEvent } from 'react'
@@ -21,7 +22,7 @@ export default function PublishDinner({
   onClose: () => void
 }) {
   const [, setSearch] = useSearchParams()
-  const { publish, pending, offline, error, clearError, refresh } = useWidgets()
+  const { publish, pending, refreshing, offline, error, clearError, refresh } = useWidgets()
   const now = useNow()
   const dateRange = mealDateRange(now)
   const [originalDate] = useState(() => mealToday(now))
@@ -173,7 +174,13 @@ export default function PublishDinner({
           </p>
         )}
         {error && (
-          <button type="button" className="text-button" disabled={pending} onClick={refresh}>
+          <button
+            type="button"
+            className="text-button"
+            disabled={pending || refreshing}
+            onClick={refresh}
+          >
+            {refreshing && <Spinner />}
             Check saved changes
           </button>
         )}
@@ -185,6 +192,7 @@ export default function PublishDinner({
             }
           >
             <Icon icon={Send} />
+            {pending && <Spinner />}
             {pending ? 'Publishing…' : latest ? 'Replace family suggestion' : 'Publish to family'}
           </button>
           <button

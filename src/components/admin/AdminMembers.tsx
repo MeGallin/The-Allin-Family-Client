@@ -9,6 +9,7 @@ import { membersUiReset } from '../../features/members/members-ui-slice'
 import { useAdminFilters } from '../../features/admin/useAdminFilters'
 import type { MemberResponse, MemberWrite } from '../../features/members/types'
 import { LoadingState } from '../ui/LoadingState'
+import { Spinner } from '../ui/Spinner'
 import { FriendlyTime } from '../ui/FriendlyTime'
 import { MemberEditor } from './members/MemberEditor'
 import { MemberCredential } from './members/MemberCredential'
@@ -19,7 +20,9 @@ export default function AdminMembers() {
   const dispatch = useAppDispatch()
   const { days } = useAdminFilters()
   const user = useAppSelector((state) => state.auth.user)
-  const { busy, error } = useAppSelector((state) => state.membersUi)
+  const { busy: writing, error } = useAppSelector((state) => state.membersUi)
+  const [pendingAction, setPendingAction] = useState<MemberWrite['action'] | null>(null)
+  const busy = writing || pendingAction !== null
   const query = membersApi.useGetAdminMembersQuery(undefined, {
     pollingInterval: busy ? 0 : 30000,
     skipPollingIfUnfocused: true,
@@ -36,7 +39,8 @@ export default function AdminMembers() {
     dispatch(membersUiReset())
   }
   async function save(write: MemberWrite) {
-    const result = await dispatch(executeMemberWrite(write))
+    setPendingAction(write.action)
+    const result = await dispatch(executeMemberWrite(write)).finally(() => setPendingAction(null))
     if (!result) return
     setSelection(null)
     setFeedback(
@@ -57,7 +61,9 @@ export default function AdminMembers() {
     <section className="admin-members content-surface" aria-labelledby="admin-members-heading">
       <header className="admin-members__header">
         <div>
-          <h2 id="admin-members-heading">Family members</h2>
+          <h2 id="admin-members-heading">
+            Family members {query.data && query.isFetching && <Spinner size="xs" />}
+          </h2>
           <p className="note">
             Manage accounts, nicknames and sign-in support. Every change is recorded in activity.
           </p>
@@ -86,6 +92,7 @@ export default function AdminMembers() {
           member={member}
           selfId={user.id}
           busy={busy}
+          pendingAction={pendingAction}
           error={error?.message ?? ''}
           onSave={save}
           onCancel={() => changeSelection(null)}
@@ -100,17 +107,17 @@ export default function AdminMembers() {
           <button
             type="button"
             className="secondary"
-            disabled={busy}
+            disabled={busy || query.isFetching}
             onClick={() => void query.refetch()}
           >
             Try again
           </button>
         </div>
       )}
-      {!query.data && query.isLoading ? (
+      {!query.data && query.isFetching ? (
         <LoadingState label="Loading family accounts…" />
       ) : (
-        <ul className="admin-members__grid">
+        <ul className="admin-members__grid" aria-busy={query.isFetching}>
           {query.data?.members.map((item) => (
             <li className="admin-members__card" key={item.id}>
               <div>

@@ -27,6 +27,25 @@ export const getAdvertCredentials = () =>
     ),
   )
 
+export const getAdvertMetadataExport = (signal?: AbortSignal) =>
+  withRequestTimeout(
+    async (bounded) => {
+      const blob = await request<Blob>(
+        '/admin/advertising/export',
+        undefined,
+        bounded,
+        'blob',
+        'application/json',
+      )
+      if (blob.type.split(';', 1)[0] !== 'application/json' || !blob.size)
+        throw new ApiError('The export could not be read. Please try again.', 502, 'invalid_export')
+      return blob
+    },
+    signal,
+    15_000,
+    'Downloading the configuration is taking longer than expected. Please try again.',
+  )
+
 // Same session, timeout and stale-response boundary as JSON reads. No provider URLs.
 export const getAdvertImage = (id: string, signal?: AbortSignal) => {
   if (!/^[a-f0-9]{48}$/.test(id))

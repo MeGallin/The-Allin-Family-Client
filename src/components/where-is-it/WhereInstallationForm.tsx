@@ -1,3 +1,4 @@
+import { Spinner } from '../ui/Spinner'
 import { useRef, useState, type FormEvent } from 'react'
 import { useAppDispatch, useAppStore } from '../../app/store-hooks'
 import { useWidgets } from '../../features/widgets/useWidgets'
@@ -137,6 +138,7 @@ export default function WhereInstallationForm({
         </fieldset>
         <div className="actions">
           <button type="submit" disabled={api.pending || api.offline || (stale && !uncertain)}>
+            {api.pending && <Spinner />}
             {api.pending
               ? 'Saving…'
               : uncertain

@@ -47,6 +47,7 @@ function mount(installed = true) {
     installed,
     pending: false,
     feedback: '',
+    refreshing: false,
     loading: false,
     offline: false,
     failure: undefined,

@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { useState } from 'react'
 import { ImageOff } from 'lucide-react'
 import { Icon } from '../../ui/Icon'
@@ -29,6 +30,11 @@ function ImageContent({
   const [failed, setFailed] = useState(false)
   return (
     <div className={'family-image' + (loaded ? ' is-loaded' : '')}>
+      {!loaded && !failed && (
+        <div className="family-image__pending">
+          <Spinner label={alt ? 'Loading photo…' : undefined} />
+        </div>
+      )}
       {failed ? (
         <div
           className="family-image__fallback"

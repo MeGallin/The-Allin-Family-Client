@@ -7,6 +7,7 @@ import {
   retainAdvertImage,
 } from '../../features/advertising/image-cache'
 import { getAdvertImage } from '../../services/advertising-api'
+import { Spinner } from '../ui/Spinner'
 
 export function AdvertArtwork({
   image,
@@ -50,7 +51,7 @@ export function AdvertArtwork({
     }
   }, [owner, generation, key, image.id, session])
   return (
-    <div className="advert-card__artwork" aria-hidden="true">
+    <div className="advert-card__artwork">
       {url ? (
         <img
           src={url}
@@ -59,8 +60,12 @@ export function AdvertArtwork({
           height={image.height}
           onError={() => setFailed(key)}
         />
+      ) : owner && failed !== key ? (
+        <Spinner size="md" label="Loading spotlight artwork" />
       ) : (
-        <span className="advert-card__artwork-fallback">A little more from your family space</span>
+        <span className="advert-card__artwork-fallback" aria-hidden="true">
+          A little more from your family space
+        </span>
       )}
     </div>
   )

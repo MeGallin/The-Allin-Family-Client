@@ -30,6 +30,7 @@ export function useSudoku() {
     known: !!data,
     pending: ui.busy,
     feedback: ui.feedback,
+    refreshing: query.isFetching,
     loading: online && !data && (query.isUninitialized || query.isLoading),
     offline: !online,
     failure,
@@ -37,10 +38,10 @@ export function useSudoku() {
       ? 'You’re offline. Your local board is kept; reconnect before saving.'
       : (failure?.message ?? ''),
     clearError: mutation.reset,
-    refresh: () => {
+    refresh: async () => {
       mutation.reset()
       if (ownerId)
-        void dispatch(
+        await dispatch(
           sudokuApi.endpoints.getSudoku.initiate(ownerId, { subscribe: false, forceRefetch: true }),
         )
     },

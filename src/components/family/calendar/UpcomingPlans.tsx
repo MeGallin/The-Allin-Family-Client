@@ -1,3 +1,4 @@
+import { Spinner } from '../../ui/Spinner'
 import { Link } from 'react-router'
 import { CalendarDays } from 'lucide-react'
 import { useCalendar } from '../../../features/calendar/useCalendar'
@@ -10,7 +11,7 @@ import { EventCountdown } from './EventCountdown'
 import { useNow } from '../../../hooks/useNow'
 
 export function UpcomingPlans() {
-  const { events, loading, error, refresh } = useCalendar()
+  const { events, loading, refreshing, error, refresh } = useCalendar()
   const upcoming = upcomingEvents(events, useNow())
   const next = upcoming[0]
   return (
@@ -20,10 +21,12 @@ export function UpcomingPlans() {
       className="upcoming-plans"
     >
       {loading ? <LoadingState label="Loading family plans…" /> : null}
+      {!loading && refreshing && !error && <Spinner label="Refreshing family plans…" />}
       {error && (
         <p className="error" role="alert">
           {error}{' '}
-          <button type="button" className="button-link" onClick={refresh}>
+          <button type="button" className="button-link" disabled={refreshing} onClick={refresh}>
+            {!loading && refreshing && <Spinner />}
             Try again
           </button>
         </p>

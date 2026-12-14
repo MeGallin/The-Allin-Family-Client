@@ -15,6 +15,7 @@ export function usePolls() {
   return {
     polls: query.data?.polls ?? [],
     loading: !query.data && (query.isLoading || query.isUninitialized),
+    refreshing: query.isFetching,
     pending: ui.busy,
     feedback: ui.feedback,
     failure,

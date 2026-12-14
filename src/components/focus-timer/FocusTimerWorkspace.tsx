@@ -1,5 +1,7 @@
+import { ActionIndicator } from '../ui/ActionIndicator'
+import { Spinner } from '../ui/Spinner'
 import { useEffect, useRef, useState } from 'react'
-import { Play, Pause, LockKeyhole, Coffee } from 'lucide-react'
+import { Play, Pause, LockKeyhole, Coffee, RefreshCw } from 'lucide-react'
 import { useFocusTimer } from '../../features/focus-timer/useFocusTimer'
 import {
   focusPhases,
@@ -15,6 +17,7 @@ import { Modal } from '../ui/Modal'
 import { Icon } from '../ui/Icon'
 import { RemovalConfirmation } from '../removals/RemovalConfirmation'
 import { RemovalNotice } from '../removals/RemovalNotice'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { FocusHourglass } from './FocusHourglass'
 import './FocusTimer.css'
 export default function FocusTimerWorkspace({ onInstall }: { onInstall: () => void }) {
@@ -28,13 +31,21 @@ export default function FocusTimerWorkspace({ onInstall }: { onInstall: () => vo
         <p role="alert" className="error">
           {timer.error}
         </p>
-        <button type="button" onClick={timer.refresh} disabled={timer.offline}>
+        <button
+          type="button"
+          onClick={timer.refresh}
+          disabled={timer.offline || timer.refreshing}
+          aria-busy={timer.refreshing || undefined}
+        >
+          <ActionIndicator busy={timer.refreshing} icon={RefreshCw} />
           Try again
         </button>
       </ContentSurface>
     )
   return <FocusDesk initial={timer.data} timer={timer} onInstall={onInstall} />
 }
+type TimerControl = 'start' | 'next' | 'done' | 'pause' | 'resume' | 'confirm' | 'retry'
+
 function FocusDesk({
   initial,
   timer,
@@ -51,6 +62,11 @@ function FocusDesk({
   const [message, setMessage] = useState(''),
     [unresolved, setUnresolved] = useState(false),
     [confirm, setConfirm] = useState<'finish' | 'reset' | 'remove' | null>(null)
+  const [writingFrom, setWritingFrom] = useState<TimerControl | null>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
+  const refreshButton = useRef<HTMLButtonElement>(null)
+  const status = useRef<HTMLParagraphElement>(null)
+  const focusAfterWrite = useRef<'retry' | 'status' | null>(null)
   const [ackVersion, setAckVersion] = useState<number | null>(null)
   const request = useRef<FocusWrite | null>(null),
     [tick, setTick] = useState(() => performance.now())
@@ -60,10 +76,16 @@ function FocusDesk({
     removal = timer.removals['focus-timer']
   const dirty =
     !session && (phase !== 'focus' || minutes !== String(base.defaults.focus) || !!label)
-  const guard = useDraftGuard(dirty || !!request.current, timer.pending)
+  const writing = timer.pending || !!writingFrom
+  const guard = useDraftGuard(dirty || !!request.current, writing)
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'workspace' | 'status'>(
+    timer.refresh,
+    writing || timer.offline || timer.refreshing,
+    refreshButton,
+  )
   const stale = !!latest && latest.version !== base.version
   const awaitingSync = ackVersion !== null && (!latest || latest.version < ackVersion)
-  const locked = timer.pending || timer.offline || !!removal || stale || unresolved || awaitingSync
+  const locked = writing || timer.offline || !!removal || stale || unresolved || awaitingSync
   const duration = Number(minutes),
     valid =
       Number.isInteger(duration) &&
@@ -128,9 +150,15 @@ function FocusDesk({
     setMessage('')
     action()
   }
-  async function perform(action: FocusWrite['action'], extra: object = {}, retry = false) {
-    if (timer.pending || timer.offline || removal) return
-    if (!retry)
+  useEffect(() => {
+    if (writing || !focusAfterWrite.current) return
+    const target = focusAfterWrite.current === 'retry' ? retryButton.current : status.current
+    focusAfterWrite.current = null
+    target?.focus({ preventScroll: true })
+  }, [writing])
+  async function perform(action: FocusWrite['action'], from: TimerControl, extra: object = {}) {
+    if (writing || timer.offline || removal || (from !== 'retry' && locked)) return
+    if (from !== 'retry')
       request.current = {
         action,
         body: {
@@ -143,31 +171,41 @@ function FocusDesk({
       }
     const pending = request.current
     if (!pending) return
+    setWritingFrom(from)
     setUnresolved(true)
-    setConfirm(null)
-    const result = await timer.write(pending.action, pending.body)
-    if (result?.failure && result.failure.status > 0 && result.failure.status < 500)
-      setUnresolved(false)
-    if (result?.receipt) {
-      setAckVersion(result.receipt.version)
-      request.current = null
-      setUnresolved(false)
-      setLabel('')
-      setPhase('focus')
-      setMinutes(String(result.receipt.defaults.focus))
-      setMessage(
-        pending.action === 'pause'
-          ? result.receipt.session?.state === 'elapsed'
-            ? 'Your timer reached its planned duration. Choose the next step when you’re ready.'
-            : 'Your timer is paused.'
-          : pending.action === 'resume'
-            ? 'Your timer resumed.'
-            : pending.action === 'finish'
-              ? 'Session finished. Your timed minutes are saved.'
-              : pending.action === 'reset'
-                ? 'Session reset. Its history is kept.'
-                : 'Your timer is saved.',
+    try {
+      const result = await timer.write(pending.action, pending.body)
+      if (
+        from === 'confirm' ||
+        (from === 'retry' && result?.receipt && document.activeElement === retryButton.current)
       )
+        focusAfterWrite.current = result?.receipt ? 'status' : 'retry'
+      if (result?.failure && result.failure.status > 0 && result.failure.status < 500)
+        setUnresolved(false)
+      if (result?.receipt) {
+        setAckVersion(result.receipt.version)
+        request.current = null
+        setUnresolved(false)
+        setLabel('')
+        setPhase('focus')
+        setMinutes(String(result.receipt.defaults.focus))
+        setMessage(
+          pending.action === 'pause'
+            ? result.receipt.session?.state === 'elapsed'
+              ? 'Your timer reached its planned duration. Choose the next step when you’re ready.'
+              : 'Your timer is paused.'
+            : pending.action === 'resume'
+              ? 'Your timer resumed.'
+              : pending.action === 'finish'
+                ? 'Session finished. Your timed minutes are saved.'
+                : pending.action === 'reset'
+                  ? 'Session reset. Its history is kept.'
+                  : 'Your timer is saved.',
+        )
+      }
+    } finally {
+      setWritingFrom(null)
+      if (from === 'confirm') setConfirm(null)
     }
   }
   function loadLatest() {
@@ -187,6 +225,7 @@ function FocusDesk({
   return (
     <ContentSurface className="focus-timer">
       <header className="ft-heading">
+        {timer.refreshing && !refreshingFrom && <Spinner label="Refreshing the timer…" />}
         <div>
           <h2>Focus Timer</h2>
           <p>A little time for one thing.</p>
@@ -335,34 +374,41 @@ function FocusDesk({
             ) : !session ? (
               <button
                 type="button"
-                disabled={locked || !valid}
-                onClick={() => void perform('start', { phase, minutes: duration, label })}
+                disabled={(locked || !valid) && writingFrom !== 'start'}
+                aria-disabled={writingFrom === 'start' || undefined}
+                aria-busy={writingFrom === 'start' || undefined}
+                onClick={() => void perform('start', 'start', { phase, minutes: duration, label })}
               >
-                <Icon icon={Play} />
+                <ActionIndicator busy={writingFrom === 'start'} icon={Play} />
                 Start {phase === 'focus' ? 'focus' : 'break'}
               </button>
-            ) : reached ? (
+            ) : reached && writingFrom !== 'pause' && writingFrom !== 'resume' ? (
               <>
                 <button
                   type="button"
-                  disabled={locked}
+                  disabled={locked && writingFrom !== 'next'}
+                  aria-disabled={writingFrom === 'next' || undefined}
+                  aria-busy={writingFrom === 'next' || undefined}
                   onClick={() =>
-                    void perform('next', {
+                    void perform('next', 'next', {
                       phase: session.phase === 'focus' ? 'short' : 'focus',
                       minutes: session.phase === 'focus' ? 5 : 25,
                       label: '',
                     })
                   }
                 >
-                  <Icon icon={Coffee} />
+                  <ActionIndicator busy={writingFrom === 'next'} icon={Coffee} />
                   {session.phase === 'focus' ? 'Start 5-minute break' : 'Start 25-minute focus'}
                 </button>
                 <button
                   type="button"
                   className="secondary"
-                  disabled={locked}
-                  onClick={() => void perform('finish')}
+                  disabled={locked && writingFrom !== 'done'}
+                  aria-disabled={writingFrom === 'done' || undefined}
+                  aria-busy={writingFrom === 'done' || undefined}
+                  onClick={() => void perform('finish', 'done')}
                 >
+                  <ActionIndicator busy={writingFrom === 'done'} />
                   Done for now
                 </button>
               </>
@@ -370,10 +416,18 @@ function FocusDesk({
               <>
                 <button
                   type="button"
-                  disabled={locked}
-                  onClick={() => void perform(session.state === 'paused' ? 'resume' : 'pause')}
+                  disabled={locked && writingFrom !== 'pause' && writingFrom !== 'resume'}
+                  aria-disabled={writingFrom === 'pause' || writingFrom === 'resume' || undefined}
+                  aria-busy={writingFrom === 'pause' || writingFrom === 'resume' || undefined}
+                  onClick={() => {
+                    const action = session.state === 'paused' ? 'resume' : 'pause'
+                    void perform(action, action)
+                  }}
                 >
-                  <Icon icon={session.state === 'paused' ? Play : Pause} />
+                  <ActionIndicator
+                    busy={writingFrom === 'pause' || writingFrom === 'resume'}
+                    icon={session.state === 'paused' ? Play : Pause}
+                  />
                   {session.state === 'paused' ? 'Resume' : 'Pause'}
                 </button>
                 <button
@@ -400,45 +454,60 @@ function FocusDesk({
               ? 'Elapsed timer time is measured, not attention. Nothing starts automatically.'
               : 'Choose one session. Start a break only when you want one.'}
           </p>
-          <p role="status" aria-live="polite">
-            {timer.pending ? 'Saving your timer…' : message}
+          <p ref={status} tabIndex={-1} role="status" aria-live="polite">
+            {writing ? 'Saving your timer…' : message}
           </p>
           {timer.error && (
             <p role="alert" className="error">
               {timer.error}
             </p>
           )}
-          {request.current && !timer.pending && (timer.failure || unresolved) && (
-            <div className="ft-notice">
-              <p>
-                {unresolved
-                  ? 'The response was not confirmed. Retry the same action to resolve whether it saved.'
-                  : 'Your setup is kept. Review the latest timer before trying again.'}
-              </p>
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={timer.offline || !!removal}
-                  onClick={() => void perform(request.current!.action, {}, true)}
-                >
-                  Retry same action
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={timer.offline}
-                  onClick={timer.refresh}
-                >
-                  Refresh status
-                </button>
-                {!unresolved && (
-                  <button type="button" className="secondary" onClick={loadLatest}>
-                    Load latest timer
+          {request.current &&
+            (writingFrom === 'retry' ||
+              refreshingFrom === 'status' ||
+              (!writing && (timer.failure || unresolved))) && (
+              <div className="ft-notice">
+                <p>
+                  {writingFrom === 'retry'
+                    ? 'Checking the same timer action…'
+                    : unresolved
+                      ? 'The response was not confirmed. Retry the same action to resolve whether it saved.'
+                      : 'Your setup is kept. Review the latest timer before trying again.'}
+                </p>
+                <div className="actions">
+                  <button
+                    type="button"
+                    ref={retryButton}
+                    disabled={(writing || timer.offline || !!removal) && writingFrom !== 'retry'}
+                    aria-disabled={writingFrom === 'retry' || undefined}
+                    aria-busy={writingFrom === 'retry' || undefined}
+                    onClick={() => void perform(request.current!.action, 'retry')}
+                  >
+                    <ActionIndicator busy={writingFrom === 'retry'} />
+                    Retry same action
                   </button>
-                )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={
+                      (writing || timer.offline || timer.refreshing || !!refreshingFrom) &&
+                      refreshingFrom !== 'status'
+                    }
+                    aria-disabled={refreshingFrom === 'status' || undefined}
+                    aria-busy={refreshingFrom === 'status' || undefined}
+                    onClick={(event) => void refreshFrom('status', event.currentTarget)}
+                  >
+                    <ActionIndicator busy={refreshingFrom === 'status'} icon={RefreshCw} />
+                    Refresh status
+                  </button>
+                  {!unresolved && (
+                    <button type="button" className="secondary" onClick={loadLatest}>
+                      Load latest timer
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
         </section>
         <aside className="ft-rail">
           <section>
@@ -570,9 +639,16 @@ function FocusDesk({
             <button
               type="button"
               className="secondary"
-              disabled={timer.pending || timer.offline}
-              onClick={timer.refresh}
+              disabled={
+                (writing || timer.offline || timer.refreshing || !!refreshingFrom) &&
+                refreshingFrom !== 'workspace'
+              }
+              aria-disabled={refreshingFrom === 'workspace' || undefined}
+              aria-busy={refreshingFrom === 'workspace' || undefined}
+              ref={refreshButton}
+              onClick={() => void refreshFrom('workspace')}
             >
+              <ActionIndicator busy={refreshingFrom === 'workspace'} icon={RefreshCw} />
               Refresh
             </button>
             {base.installed && (
@@ -591,7 +667,7 @@ function FocusDesk({
       {(confirm === 'finish' || confirm === 'reset') && (
         <Modal
           title={confirm === 'finish' ? 'Finish this session early?' : 'Reset this session?'}
-          busy={timer.pending}
+          busy={writing}
           onClose={() => setConfirm(null)}
         >
           <p>
@@ -600,10 +676,22 @@ function FocusDesk({
               : 'The current timer will stop and be recorded as discarded. It won’t count as a finished session.'}
           </p>
           <div className="actions">
-            <button type="button" onClick={() => void perform(confirm)}>
+            <button
+              type="button"
+              disabled={writing && writingFrom !== 'confirm'}
+              aria-disabled={writingFrom === 'confirm' || undefined}
+              aria-busy={writingFrom === 'confirm' || undefined}
+              onClick={() => void perform(confirm, 'confirm')}
+            >
+              <ActionIndicator busy={writingFrom === 'confirm'} />
               {confirm === 'finish' ? 'Finish session' : 'Reset session'}
             </button>
-            <button type="button" className="secondary" onClick={() => setConfirm(null)}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={writing}
+              onClick={() => setConfirm(null)}
+            >
               Keep timer
             </button>
           </div>

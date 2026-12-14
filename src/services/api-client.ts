@@ -3,6 +3,7 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public code: string,
+    public retryAfterSeconds?: number,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -40,6 +41,7 @@ export async function request<T>(
   body?: object | FormData,
   signal?: AbortSignal,
   responseType: 'json' | 'blob' = 'json',
+  accept = responseType === 'blob' ? 'image/jpeg' : 'application/json',
 ): Promise<T> {
   const multipart = body instanceof FormData
   const conditional = !body && snapshotPaths.has(path)
@@ -59,7 +61,7 @@ export async function request<T>(
             Accept: 'application/json',
           }
         : {
-            Accept: responseType === 'blob' ? 'image/jpeg' : 'application/json',
+            Accept: accept,
             ...(cached ? { 'If-None-Match': cached.etag } : {}),
           },
       body: multipart ? body : body ? JSON.stringify(body) : undefined,
@@ -84,6 +86,9 @@ export async function request<T>(
       data?.error || 'The service is unavailable. Please try again.',
       response.status,
       data?.code || '',
+      typeof data?.retryAfterSeconds === 'number' && Number.isFinite(data.retryAfterSeconds)
+        ? Math.max(0, data.retryAfterSeconds)
+        : undefined,
     )
   }
   if (!data) throw new ApiError('The service returned an unexpected response.', 502, '')

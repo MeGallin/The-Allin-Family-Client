@@ -78,6 +78,30 @@ function detail(name: string) {
 }
 
 describe('Widget Store catalogue and real action boundaries', () => {
+  it('installs Fuel Prices through its personal action and opens its saved installation', () => {
+    const onAddFuel = vi.fn()
+    mount({ onAddFuel })
+    const dialog = within(detail('Fuel Prices'))
+    expect(dialog.getByText('Personal only')).not.toBeNull()
+    expect(dialog.queryByText('Your available installations')).toBeNull()
+    fireEvent.click(dialog.getByRole('button', { name: 'Install Fuel Prices' }))
+    expect(onAddFuel).toHaveBeenCalledOnce()
+  })
+  it('opens an installed Fuel Prices tool in My widgets', () => {
+    mount({
+      installations: [
+        installation('fuel-personal', {
+          kind: 'fuel-prices',
+          title: 'Fuel Prices',
+          visibility: 'private',
+        }),
+      ],
+    })
+    expect(screen.getByRole('link', { name: 'Open Fuel Prices' }).getAttribute('href')).toBe(
+      '/my-space?view=widgets&widget=fuel-personal',
+    )
+    expect(screen.queryByRole('button', { name: 'Install Fuel Prices' })).toBeNull()
+  })
   it('resolves featured destinations by ID even after catalogue reordering', () => {
     const catalogue = widgetCatalogue as Array<(typeof widgetCatalogue)[number]>
     const original = [...catalogue]
@@ -197,7 +221,7 @@ describe('Widget Store catalogue and real action boundaries', () => {
     'distinguishes loading/error availability without enabling Install: $meta',
     ({ loading, error, row, meta }) => {
       const { onAdd } = mount({ loading, error })
-      expect(screen.getByText(row)).not.toBeNull()
+      expect(screen.getAllByText(row).length).toBeGreaterThan(0)
       expect(screen.queryByText('Available to make your own')).toBeNull()
       const button = screen.getByRole('button', {
         name: 'Install Dinner Spinner',

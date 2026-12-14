@@ -20,6 +20,7 @@ export function useShopping() {
     items: query.data?.items ?? [],
     activity: query.data?.activity ?? [],
     loading: !query.data && (query.isUninitialized || query.isLoading),
+    refreshing: query.isFetching,
     pending: ui.busy,
     error: shoppingError(mutation.error)?.message ?? shoppingError(query.error)?.message ?? '',
     failure: shoppingError(mutation.error) ?? shoppingError(query.error),
