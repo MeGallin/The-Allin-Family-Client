@@ -1,6 +1,8 @@
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
+import { useManualRefresh } from '../../../hooks/useManualRefresh'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronDown, History } from 'lucide-react'
+import { Bell, ChevronDown } from 'lucide-react'
 import { homeRecapApi, type HomeRecapItem } from '../../../services/home-recap-query'
 import { shoppingError } from '../../../services/shopping-query'
 import { builtinWidgetPath } from '../../../features/widgets/builtin-widgets'
@@ -10,7 +12,6 @@ import type { FuelRecap } from '../../../features/fuel-prices/useHomeFuel'
 import { useOnline } from '../../../hooks/useOnline'
 import { Icon } from '../../ui/Icon'
 import { FriendlyTime } from '../../ui/FriendlyTime'
-import { Spinner } from '../../ui/Spinner'
 import './HomeRecap.css'
 
 function sourcePath(item: HomeRecapItem) {
@@ -24,6 +25,7 @@ function sourcePath(item: HomeRecapItem) {
 export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap }) {
   const online = useOnline()
   const [expanded, setExpanded] = useState(false)
+  const [reviewRetryRequested, setReviewRetryRequested] = useState(false)
   const [fuelReviewFailed, setFuelReviewFailed] = useState(false)
   const disclosureId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -34,17 +36,28 @@ export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap
     refetchOnMountOrArgChange: true,
   })
   const [review, mutation] = homeRecapApi.useReviewHomeRecapMutation()
+  const refresh = useManualRefresh(
+    async () => {
+      await query.refetch()
+    },
+    !online || mutation.isLoading,
+    triggerRef,
+  )
+  const retrying = refresh.refreshingFrom === 'retry'
+  const loading = online && !query.currentData && query.isFetching && !retrying
   const returnFocus = useRef<HTMLElement | null>(null)
   const items = query.currentData?.items ?? []
   const fetchError = shoppingError(query.error)?.message
   const reviewError = shoppingError(mutation.error)?.message
+  const retryingReview = mutation.isLoading && reviewRetryRequested
+  const markingReviewed = mutation.isLoading && !reviewRetryRequested
   const error = fetchError ?? reviewError
   useEffect(() => {
     if (returnFocus.current && !returnFocus.current.isConnected) {
       triggerRef.current?.focus()
       returnFocus.current = null
     }
-  }, [items.length, reviewError])
+  }, [items.length, reviewError, retryingReview])
   useEffect(() => {
     if (!expanded) return
     const outside = (event: PointerEvent) => {
@@ -81,7 +94,7 @@ export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap
           ? 'Offline'
           : query.isLoading || !query.currentData
             ? 'Checking updates…'
-            : 'No new calendar or shopping updates'
+            : 'No new updates'
   return (
     <section
       ref={rootRef}
@@ -100,14 +113,17 @@ export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap
         type="button"
         className={'home-recap__tag' + (total ? ' home-recap__tag--new' : '')}
         aria-expanded={expanded}
-        aria-busy={(online && (query.isLoading || query.isFetching)) || undefined}
+        aria-label={`Since your last visit · ${status}`}
+        aria-busy={loading || undefined}
         aria-controls={disclosureId}
         onClick={() => setExpanded((current) => !current)}
       >
-        {online && (query.isLoading || query.isFetching) ? <Spinner /> : <Icon icon={History} />}
+        <Icon icon={Bell} />
         <span className="home-recap__tag-label">
-          <span>Since your last visit</span>
           <span className="home-recap__status">{status}</span>
+          <span className={total || caughtUp ? 'home-recap__context' : 'sr-only'}>
+            since your last visit
+          </span>
         </span>
         <Icon icon={ChevronDown} className="home-recap__chevron" />
       </button>
@@ -124,41 +140,52 @@ export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap
               (caughtUp ? ' home-recap__details--caught-up' : '')
             }
           >
-            {query.isLoading && <p className="note">Checking family updates…</p>}
-            {fetchError && (
+            {loading && <p className="note">Checking family updates…</p>}
+            {(fetchError || retrying) && (
               <div role="alert" className="home-recap__error">
-                <p>{fetchError}</p>
+                {fetchError && <p>{fetchError}</p>}
                 <button
                   type="button"
                   className="secondary"
-                  disabled={query.isFetching || mutation.isLoading}
-                  onClick={() => {
-                    void query.refetch()
-                  }}
+                  disabled={!online || mutation.isLoading}
+                  aria-disabled={retrying || undefined}
+                  aria-busy={retrying || undefined}
+                  onClick={(event) => void refresh.refreshFrom('retry', event.currentTarget)}
                 >
-                  {query.isFetching ? 'Checking…' : 'Try again'}
+                  <BusyButtonContent busy={retrying} busyLabel="Checking…">
+                    Try again
+                  </BusyButtonContent>
                 </button>
               </div>
             )}
-            {reviewError && (
+            {(reviewError || retryingReview) && (
               <div role="alert" className="home-recap__error">
-                <p>Couldn’t mark these updates reviewed. {reviewError}</p>
+                {reviewError && <p>Couldn’t mark these updates reviewed. {reviewError}</p>}
                 {mutation.originalArgs && (
                   <button
                     type="button"
                     className="secondary"
-                    aria-busy={mutation.isLoading || undefined}
-                    disabled={!online || mutation.isLoading}
+                    aria-busy={retryingReview || undefined}
+                    aria-disabled={retryingReview || undefined}
+                    disabled={!online || markingReviewed}
                     onBlur={() => {
                       returnFocus.current = null
                     }}
-                    onClick={(event) => {
+                    onClick={async (event) => {
+                      if (reviewRetryRequested || !mutation.originalArgs) return
                       returnFocus.current =
                         document.activeElement === event.currentTarget ? event.currentTarget : null
-                      if (mutation.originalArgs) void review(mutation.originalArgs)
+                      setReviewRetryRequested(true)
+                      try {
+                        await review(mutation.originalArgs)
+                      } finally {
+                        setReviewRetryRequested(false)
+                      }
                     }}
                   >
-                    {mutation.isLoading && <Spinner size="xs" />} Try marking reviewed again
+                    <BusyButtonContent busy={retryingReview} busyLabel="Marking reviewed…">
+                      Try marking reviewed again
+                    </BusyButtonContent>
                   </button>
                 )}
               </div>
@@ -235,7 +262,7 @@ export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap
                   <button
                     type="button"
                     className="secondary"
-                    aria-busy={mutation.isLoading || undefined}
+                    aria-busy={markingReviewed || undefined}
                     disabled={!online || mutation.isLoading || query.isFetching || !!query.error}
                     onBlur={() => {
                       returnFocus.current = null
@@ -246,8 +273,9 @@ export function HomeRecap({ ownerId, fuel }: { ownerId: number; fuel?: FuelRecap
                       if (query.currentData) void review({ throughId: query.currentData.throughId })
                     }}
                   >
-                    {mutation.isLoading && <Spinner size="xs" />}{' '}
-                    {mutation.isLoading ? 'Marking reviewed…' : 'Mark reviewed'}
+                    <BusyButtonContent busy={markingReviewed} busyLabel="Marking reviewed…">
+                      Mark reviewed
+                    </BusyButtonContent>
                   </button>
                   <span className="home-recap__hint">
                     Opening Home or a source keeps these updates here.

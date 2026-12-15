@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { messageFor } from '../../../lib/errors'
 import { getAdvertMetadataExport } from '../../../services/advertising-api'
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 
 export function AdvertMetadataExport() {
   const active = useRef<AbortController | null>(null)
@@ -49,8 +49,9 @@ export function AdvertMetadataExport() {
         aria-busy={exporting}
         onClick={() => void download()}
       >
-        {exporting && <Spinner size="xs" />}{' '}
-        {exporting ? 'Exporting configuration metadata…' : 'Export configuration metadata'}
+        <BusyButtonContent busy={exporting} busyLabel="Exporting configuration metadata…">
+          Export configuration metadata
+        </BusyButtonContent>
       </button>
       {error && (
         <p className="error" role="alert">

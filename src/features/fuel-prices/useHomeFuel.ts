@@ -197,8 +197,8 @@ export function useHomeFuel(ownerId: number): {
 
   if (!widgetId) return {}
 
-  const calendarBusy = online && !!scope && pendingScope === scope
   const active = observation?.scope === scope ? observation : undefined
+  const calendarBusy = online && !!scope && pendingScope === scope && !active
   const age =
     (active?.receivedAge ?? Infinity) + Math.max(0, performance.now() - (active?.receivedAt ?? 0))
   const summary = active?.summary
@@ -243,7 +243,8 @@ export function useHomeFuel(ownerId: number): {
         ? [prices, shortTown, radiusMiles + '\u00a0mi'].filter(Boolean).join(' · ')
         : undefined,
     status,
-    refreshing: calendarBusy || (online && preferences.isFetching) || undefined,
+    refreshing:
+      calendarBusy || (online && !preferences.currentData && preferences.isFetching) || undefined,
   }
   const available: CalendarFuelData['prices'] = {}
   if (visible && active) {

@@ -11,16 +11,9 @@ type Props = {
   onChangePassword: () => void
   onLogout: () => void
   loggingOut: boolean
-  syncingProfile?: boolean
 }
 
-export function AccountMenu({
-  user,
-  onChangePassword,
-  onLogout,
-  loggingOut,
-  syncingProfile,
-}: Props) {
+export function AccountMenu({ user, onChangePassword, onLogout, loggingOut }: Props) {
   const ref = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     function outside(event: PointerEvent) {
@@ -51,14 +44,11 @@ export function AccountMenu({
         if (!event.currentTarget.contains(event.relatedTarget)) close()
       }}
     >
-      <summary aria-label={'Account options for ' + user.familyName}>
-        {loggingOut ? (
-          <Spinner label="Signing out" />
-        ) : syncingProfile ? (
-          <Spinner label="Updating your profile" />
-        ) : (
+      <summary aria-label={'Account options for ' + user.familyName} aria-busy={loggingOut}>
+        <span className="account-menu__person-slot" data-busy={loggingOut}>
           <Icon icon={UserRound} className="account-menu__person" />
-        )}
+          {loggingOut && <Spinner label="Signing out" />}
+        </span>
         <span className="account-menu__name">{user.familyName}</span>
         <Icon icon={ChevronDown} className="account-menu__chevron" />
       </summary>

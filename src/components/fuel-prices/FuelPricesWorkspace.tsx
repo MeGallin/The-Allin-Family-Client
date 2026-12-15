@@ -23,14 +23,16 @@ import {
   FUEL_GRADES,
   FUEL_RADII,
   FUEL_WEATHER_SETTINGS_PATH,
+  fuelFeedAge,
   fuelRadius,
   readFuelHomeSettings,
+  type FuelRadius,
 } from '../../features/fuel-prices/home-fuel'
 import { useOnline } from '../../hooks/useOnline'
 import { useNow } from '../../hooks/useNow'
 import { useWidgets } from '../../features/widgets/useWidgets'
 import type { FamilyWidget } from '../../features/widgets/types'
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { ContentSurface } from '../ui/ContentSurface'
 import { RemovalNotice } from '../removals/RemovalNotice'
 import { WidgetAppIcon } from '../widgets/WidgetStoreArt'
@@ -41,7 +43,40 @@ import './FuelPricesWorkspace.css'
 const PAGE_SIZE = 10
 type SearchLocation = { postcode: string } | { townId: number }
 type SearchResult = FuelPrices & { town?: FuelTown }
-type SearchRequest = { controller: AbortController; location: SearchLocation }
+type SearchRequest = {
+  controller: AbortController
+  location: SearchLocation
+  feedbackTimer: number
+}
+type AppliedSearch = {
+  prices: SearchResult
+  location: SearchLocation
+  fuel: FuelGrade
+  radiusMiles: FuelRadius
+  sort: FuelSort
+  receivedAge: number
+  receivedAt: number
+}
+
+function displayPostcode(normalized: string) {
+  return normalized.slice(0, -3) + ' ' + normalized.slice(-3)
+}
+
+function SearchSummary({ search }: { search: AppliedSearch }) {
+  const { prices, location, fuel, radiusMiles, sort } = search
+  return (
+    <>
+      <strong>
+        {'postcode' in location ? displayPostcode(location.postcode) : prices.town?.label}
+      </strong>
+      <span className="note">
+        {fuel === 'E10' ? 'Petrol · E10' : 'Diesel · B7'} · {radiusMiles}{' '}
+        {radiusMiles === 1 ? 'mile' : 'miles'} ·{' '}
+        {sort === 'nearest' ? 'Nearest first' : 'Cheapest first'}
+      </span>
+    </>
+  )
+}
 
 function errorMessage(error: ApiError) {
   switch (error.code) {
@@ -89,14 +124,14 @@ export default function FuelPricesWorkspace({
     () => readFuelHomeSettings({ ownerId: widget.owner.id, widgetId: widget.id }).radiusMiles,
   )
   const [sort, setSort] = useState<FuelSort>('nearest')
-  const [appliedSort, setAppliedSort] = useState<FuelSort>('nearest')
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [editing, setEditing] = useState(false)
-  const [lastResult, setResult] = useState<SearchResult | null>(null)
-  const result = lastResult?.town && lastResult.town.id !== townId ? null : lastResult
+  const [lastResult, setResult] = useState<AppliedSearch | null>(null)
+  const result = lastResult?.prices.town && lastResult.prices.town.id !== townId ? null : lastResult
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showProgress, setShowProgress] = useState(false)
   const [retryAt, setRetryAt] = useState(0)
   const [now, setNow] = useState(Date.now())
   const formId = useId()
@@ -106,12 +141,14 @@ export default function FuelPricesWorkspace({
   const locationSelect = useRef<HTMLSelectElement>(null)
   const focusEdit = useRef(false)
   const request = useRef<SearchRequest | null>(null)
-  const [received, setReceived] = useState({ age: 0, monotonic: 0 })
-  const age = received.age + Math.max(0, performance.now() - received.monotonic)
+  const receiptClock = useRef<{ wallTime: number; monotonicTime: number } | null>(null)
+  const age = result ? result.receivedAge + Math.max(0, performance.now() - result.receivedAt) : 0
   const expired = !!result && age >= 60 * 60_000
-  const stale = !!result && (result.stale || age >= 15 * 60_000)
+  const stale = !!result && (result.prices.stale || age >= 15 * 60_000)
   const locked = !!removal || !online
   const showForm = editing || expired || !result || locked
+  const canClose = editing && !!result && !expired && !locked
+  const checkingPreferences = online && !preferences.currentData && preferences.isFetching
   useEffect(() => {
     if (showForm && editing) (postcodeInput.current ?? locationSelect.current)?.focus()
     if (!showForm && focusEdit.current) {
@@ -128,16 +165,17 @@ export default function FuelPricesWorkspace({
   }
   useEffect(
     () => () => {
-      request.current?.controller.abort()
+      if (request.current) {
+        window.clearTimeout(request.current.feedbackTimer)
+        request.current.controller.abort()
+      }
       request.current = null
     },
     [],
   )
   useEffect(() => {
     if (locked) {
-      request.current?.controller.abort()
-      request.current = null
-      setBusy(false)
+      resetSearchFeedback()
       setResult(null)
     }
   }, [locked])
@@ -151,44 +189,88 @@ export default function FuelPricesWorkspace({
     return () => window.clearInterval(timer)
   }, [retryAt])
   const wait = Math.max(0, Math.ceil((retryAt - now) / 1000))
-  function clearSearch() {
-    request.current?.controller.abort()
+  function resetSearchFeedback() {
+    if (request.current) {
+      window.clearTimeout(request.current.feedbackTimer)
+      request.current.controller.abort()
+    }
     request.current = null
     setBusy(false)
-    setResult(null)
+    setShowProgress(false)
     setError('')
     setStatus('')
+  }
+  function cancelOrCloseSearch() {
+    resetSearchFeedback()
+    if (busy) {
+      setStatus('Search cancelled.')
+      const input = postcodeInput.current ?? locationSelect.current
+      input?.focus()
+    } else if (canClose && result) {
+      const { location } = result
+      if ('postcode' in location) {
+        setChosenMode('postcode')
+        setPostcode(displayPostcode(location.postcode))
+      } else setChosenMode('town')
+      setFuel(result.fuel)
+      setRadiusMiles(result.radiusMiles)
+      setSort(result.sort)
+      collapseForm()
+    }
   }
   function submit(event: FormEvent) {
     event.preventDefault()
     if (request.current || locked || wait) return
-    if (result && !expired && sort !== appliedSort) {
-      setAppliedSort(sort)
-      setVisibleCount(PAGE_SIZE)
-      collapseForm()
-      return
-    }
     if (mode === 'town' && townId !== undefined) {
-      void runSearch({ townId })
+      search({ townId })
       return
     }
     const normalized = postcode.trim().toUpperCase().replace(/\s+/g, '')
     if (!/^(?:GIR0AA|[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2})$/.test(normalized)) {
-      clearSearch()
+      resetSearchFeedback()
       setError('Enter a valid UK postcode, such as SW1A 1AA.')
       return
     }
-    void runSearch({ postcode: normalized })
+    search({ postcode: normalized })
+  }
+
+  function search(location: SearchLocation) {
+    const sameLocation =
+      'postcode' in location
+        ? result?.location &&
+          'postcode' in result.location &&
+          result.location.postcode === location.postcode
+        : result?.location &&
+          'townId' in result.location &&
+          result.location.townId === location.townId
+    if (
+      result &&
+      !expired &&
+      sameLocation &&
+      result.fuel === fuel &&
+      result.radiusMiles === radiusMiles &&
+      result.sort !== sort
+    ) {
+      resetSearchFeedback()
+      setResult({ ...result, sort })
+      setVisibleCount(PAGE_SIZE)
+      collapseForm()
+      return
+    }
+    void runSearch(location)
   }
 
   async function runSearch(location: SearchLocation) {
-    clearSearch()
+    resetSearchFeedback()
     const searchStartedInForm = form.current?.contains(document.activeElement)
-    const active = { controller: new AbortController(), location }
+    const active = {
+      controller: new AbortController(),
+      location,
+      feedbackTimer: window.setTimeout(() => setShowProgress(true), 300),
+    }
     const signal = active.controller.signal
     request.current = active
     setBusy(true)
-    setStatus('Searching nearby stations…')
     try {
       const prices: SearchResult =
         'postcode' in location
@@ -202,17 +284,28 @@ export default function FuelPricesWorkspace({
           'fuel_town_changed',
         )
       }
-      setReceived({
-        age: Math.max(0, Date.now() - Date.parse(prices.checkedAt)),
-        monotonic: performance.now(),
+      const receivedAt = performance.now()
+      const previousClock = receiptClock.current
+      const checkedAt = Date.parse(prices.checkedAt)
+      const wallTime = Math.max(
+        Date.now(),
+        Number.isFinite(checkedAt) ? checkedAt : 0,
+        previousClock
+          ? previousClock.wallTime + Math.max(0, receivedAt - previousClock.monotonicTime)
+          : 0,
+      )
+      receiptClock.current = { wallTime, monotonicTime: receivedAt }
+      setResult({
+        prices,
+        location,
+        fuel,
+        radiusMiles,
+        sort,
+        receivedAge: fuelFeedAge(prices.checkedAt, wallTime),
+        receivedAt,
       })
-      setResult(prices)
-      setAppliedSort(sort)
       setVisibleCount(PAGE_SIZE)
-      if ('postcode' in location) {
-        const normalized = location.postcode
-        setPostcode(normalized.slice(0, -3) + ' ' + normalized.slice(-3))
-      }
+      if ('postcode' in location) setPostcode(displayPostcode(location.postcode))
       collapseForm(searchStartedInForm)
       setStatus(`${prices.data.length} ${prices.data.length === 1 ? 'station' : 'stations'} found.`)
     } catch (failure) {
@@ -233,21 +326,20 @@ export default function FuelPricesWorkspace({
       setStatus('')
     } finally {
       if (request.current === active) {
+        window.clearTimeout(active.feedbackTimer)
         request.current = null
         setBusy(false)
+        setShowProgress(false)
       }
     }
   }
   const invalidateChangedTown = useEffectEvent((id: number | undefined) => {
     const active = request.current
-    if (chosenMode === 'postcode' || (active && 'postcode' in active.location)) return false
     const changedRequest = active && 'townId' in active.location && active.location.townId !== id
-    const changedResult = lastResult?.town && lastResult.town.id !== id
-    if (changedRequest || changedResult) {
-      clearSearch()
-      return true
-    }
-    return false
+    const changedResult = lastResult?.prices.town && lastResult.prices.town.id !== id
+    if (changedRequest) resetSearchFeedback()
+    if (changedResult) setResult(null)
+    return !!(changedRequest || changedResult)
   })
   const autoLoadTown = useEffectEvent((id: number, replacedTown: boolean) => {
     if (
@@ -292,15 +384,10 @@ export default function FuelPricesWorkspace({
           <Link to={FUEL_WEATHER_SETTINGS_PATH}>Change your weather town in Profile</Link>.
         </p>
       </details>
-      {!showForm && (
+      {!showForm && result && (
         <div className="fuel-prices__applied">
           <p>
-            <strong>{result?.town?.label ?? postcode}</strong>
-            <span className="note">
-              {fuel === 'E10' ? 'Petrol · E10' : 'Diesel · B7'} · {radiusMiles}{' '}
-              {radiusMiles === 1 ? 'mile' : 'miles'} ·{' '}
-              {appliedSort === 'nearest' ? 'Nearest first' : 'Cheapest first'}
-            </span>
+            <SearchSummary search={result} />
           </p>
           <button
             ref={editButton}
@@ -318,7 +405,7 @@ export default function FuelPricesWorkspace({
         id={formId}
         ref={form}
         onSubmit={submit}
-        className="fuel-prices__form"
+        className="fuel-prices__form fuel-prices__form--search"
         hidden={!showForm}
       >
         <div className="fuel-prices__location">
@@ -330,7 +417,7 @@ export default function FuelPricesWorkspace({
                 value={mode}
                 disabled={!!removal}
                 onChange={(event) => {
-                  clearSearch()
+                  resetSearchFeedback()
                   setChosenMode(event.target.value === 'town' ? 'town' : 'postcode')
                 }}
               >
@@ -351,7 +438,7 @@ export default function FuelPricesWorkspace({
                 autoCapitalize="characters"
                 disabled={!!removal}
                 onChange={(event) => {
-                  clearSearch()
+                  resetSearchFeedback()
                   setChosenMode('postcode')
                   setPostcode(event.target.value)
                 }}
@@ -370,7 +457,7 @@ export default function FuelPricesWorkspace({
                   value={value}
                   checked={fuel === value}
                   onChange={() => {
-                    clearSearch()
+                    resetSearchFeedback()
                     setFuel(value)
                   }}
                 />
@@ -385,7 +472,7 @@ export default function FuelPricesWorkspace({
             value={radiusMiles}
             disabled={!!removal}
             onChange={(event) => {
-              clearSearch()
+              resetSearchFeedback()
               setRadiusMiles(fuelRadius(Number(event.target.value)))
             }}
           >
@@ -403,7 +490,7 @@ export default function FuelPricesWorkspace({
             disabled={!!removal}
             onChange={(event) => {
               const order = event.target.value === 'cheapest' ? 'cheapest' : 'nearest'
-              if (request.current) clearSearch()
+              resetSearchFeedback()
               setSort(order)
             }}
           >
@@ -414,46 +501,33 @@ export default function FuelPricesWorkspace({
             ))}
           </select>
         </label>
-        <div className="fuel-prices__actions">
-          <button type="submit" disabled={busy || locked || wait > 0} aria-busy={busy || undefined}>
-            {busy && <Spinner size="xs" />}
-            {busy ? 'Searching…' : wait ? 'Wait ' + wait + 's' : 'Search'}
+        <div className="fuel-prices__search-actions">
+          <button
+            type="submit"
+            disabled={locked || wait > 0}
+            aria-disabled={busy || undefined}
+            aria-busy={busy || undefined}
+            aria-label={busy ? 'Searching…' : wait ? 'Wait ' + wait + 's' : 'Search'}
+          >
+            <BusyButtonContent busy={busy} busyLabel="Search">
+              {wait ? 'Wait ' + wait + 's' : 'Search'}
+            </BusyButtonContent>
           </button>
-          {busy && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                clearSearch()
-                setStatus('Search cancelled.')
-                const input = postcodeInput.current ?? locationSelect.current
-                input?.focus()
-              }}
-            >
-              Cancel search
-            </button>
-          )}
-          {editing && result && !expired && !locked && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setSort(appliedSort)
-                collapseForm()
-              }}
-            >
-              Close search settings
-            </button>
-          )}
+          <button
+            type="button"
+            className="secondary"
+            aria-label={busy ? 'Cancel search' : 'Close settings'}
+            aria-hidden={!busy && !canClose ? true : undefined}
+            data-inactive={!busy && !canClose ? '' : undefined}
+            disabled={locked || (!busy && !canClose)}
+            onClick={cancelOrCloseSearch}
+          >
+            <span data-inactive={busy ? undefined : ''}>Cancel search</span>
+            <span data-inactive={busy ? '' : undefined}>Close settings</span>
+          </button>
         </div>
       </form>
-      {preferences.isFetching && (
-        <p className="note">
-          <Spinner size="xs" label="Checking weather-town preferences" /> Checking weather-town
-          preferences…
-        </p>
-      )}
-      {showForm && !town && !preferences.isFetching && (
+      {showForm && !town && !checkingPreferences && (
         <p className="note">
           <Link to={FUEL_WEATHER_SETTINGS_PATH}>Set your weather town in Profile</Link> to use it
           for Fuel Prices.
@@ -469,8 +543,14 @@ export default function FuelPricesWorkspace({
           {error}
         </p>
       )}
-      <p className={busy || status === 'Search cancelled.' ? 'note' : 'sr-only'} role="status">
-        {locked ? '' : status}
+      <p className="sr-only" role="status">
+        {locked
+          ? ''
+          : showProgress
+            ? result && !expired
+              ? 'Updating results…'
+              : 'Searching nearby stations…'
+            : status}
       </p>
       {expired && (
         <p role="status" className="note">
@@ -478,15 +558,26 @@ export default function FuelPricesWorkspace({
         </p>
       )}
       {result && !expired && !locked && (
-        <FuelPricesResults
-          result={result}
-          stale={stale}
-          fuel={fuel}
-          radiusMiles={radiusMiles}
-          sort={appliedSort}
-          visibleCount={visibleCount}
-          onShowMore={() => setVisibleCount((count) => count + PAGE_SIZE)}
-        />
+        <div className="fuel-prices__previous-results">
+          {showForm && (
+            <p className="fuel-prices__previous-summary">
+              <span className="fuel-prices__previous-status note" data-updating={showProgress}>
+                <span aria-hidden={showProgress}>Previous results</span>
+                <span aria-hidden={!showProgress}>Updating results…</span>
+              </span>
+              <SearchSummary search={result} />
+            </p>
+          )}
+          <FuelPricesResults
+            result={result.prices}
+            stale={stale}
+            fuel={result.fuel}
+            radiusMiles={result.radiusMiles}
+            sort={result.sort}
+            visibleCount={visibleCount}
+            onShowMore={() => setVisibleCount((count) => count + PAGE_SIZE)}
+          />
+        </div>
       )}
       {!removal && <FuelHomePreferences ownerId={widget.owner.id} widgetId={widget.id} />}
       <p className="note">Source: GOV.UK Fuel Finder. Reported prices may change.</p>

@@ -1,9 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { PasswordInput } from '../ui/PasswordInput'
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { changePassword } from '../../services/auth-api'
 import type { FamilySession } from '../../types/auth'
 import { messageFor } from '../../lib/errors'
+import { AuthCard } from './AuthCard'
 import './PasswordForm.css'
 
 type PasswordFormProps = {
@@ -45,16 +46,17 @@ export function PasswordForm({ required, onSession, onCancel }: PasswordFormProp
   }
 
   return (
-    <section className="surface-card password-card" aria-labelledby="change-password-title">
-      <h2 id="change-password-title">
-        {required ? 'Choose your own password' : 'Change your password'}
-      </h2>
-      <p className="password-intro">
-        {required
+    <AuthCard
+      compact
+      titleId="change-password-title"
+      title={required ? 'Choose your own password' : 'Change your password'}
+      description={
+        required
           ? 'Replace your temporary password to enter the family space.'
-          : 'Updating your password signs out your other sessions.'}
-      </p>
-      <form onSubmit={submit}>
+          : 'Updating your password signs out your other sessions.'
+      }
+    >
+      <form className="password-form" onSubmit={submit}>
         <label htmlFor="current-password">
           {required ? 'Temporary password' : 'Current password'}
         </label>
@@ -109,7 +111,9 @@ export function PasswordForm({ required, onSession, onCancel }: PasswordFormProp
         )}
         <div className="actions">
           <button type="submit" disabled={busy} aria-busy={busy}>
-            {busy && <Spinner size="xs" />} {busy ? 'Saving…' : 'Save password'}
+            <BusyButtonContent busy={busy} busyLabel="Saving…">
+              Save password
+            </BusyButtonContent>
           </button>
           {!required && (
             <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
@@ -118,6 +122,6 @@ export function PasswordForm({ required, onSession, onCancel }: PasswordFormProp
           )}
         </div>
       </form>
-    </section>
+    </AuthCard>
   )
 }

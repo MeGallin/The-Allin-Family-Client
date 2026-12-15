@@ -80,3 +80,11 @@
 .home-overview__item--personal .home-overview__detail {
   overflow-wrap: anywhere;
 }
+@container family-content (max-width: 11rem) {
+  .home-overview__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-overview__copy {
+    overflow-wrap: anywhere;
+  }
+}

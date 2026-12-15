@@ -19,7 +19,9 @@ import './HomeDinnerSummary.css'
 
 /** Dashboard reads published choices only; replies and diary updates stay at their source. */
 export function HomeDinnerSummary() {
-  const { widgets, loading, refreshing, error, refresh, ownerId, removals } = useWidgets()
+  const { widgets, loading, manuallyRefreshing, hasSnapshot, error, refresh, ownerId, removals } =
+    useWidgets()
+  const unavailable = !!error && !hasSnapshot
   const [showAll, setShowAll] = useState(false)
   const additionalMealsId = useId()
   const now = useNow()
@@ -99,17 +101,17 @@ export function HomeDinnerSummary() {
     <section
       className="home-meal-card"
       aria-labelledby="home-meal-title"
-      aria-busy={loading || refreshing}
+      aria-busy={loading || undefined}
     >
-      <HomeDataError error={error} retry={refresh} busy={refreshing} />
+      <HomeDataError error={error} retry={refresh} busy={manuallyRefreshing} />
       <div className="home-meal-card__heading">
         <WidgetAppIcon id="dinner" compact />
-        <div className="home-index-row__label">
+        <div className="home-meal-card__title">
           <h3 id="home-meal-title">Seven-day meal diary</h3>
           <small>Shared meals, kept in one place</small>
         </div>
         <div className="home-meal-card__summary">
-          {loading || error ? (
+          {loading || unavailable ? (
             <strong>{loading ? 'Loading family meals…' : 'Meal summary unavailable'}</strong>
           ) : (
             <p className="home-meal-card__totals">
@@ -123,7 +125,7 @@ export function HomeDinnerSummary() {
               </span>
             </p>
           )}
-          {!loading && !error && (
+          {!loading && !unavailable && (
             <p className="home-meal-card__next">
               <small>Next meal</small>
               <strong>{upcoming[0]?.publication.meal ?? 'No upcoming published meals'}</strong>
@@ -131,37 +133,37 @@ export function HomeDinnerSummary() {
           )}
         </div>
       </div>
-      {!loading && !error && (
-        <ol className="home-meal-week" aria-label="Published meals in the last seven days">
-          {[...days].reverse().map((day) => {
-            const logged = day.meals.some((entry) => entry.publication.eatenAt)
-            const published = day.meals.length > 0
-            const status = logged ? 'Eaten' : published ? 'Published' : 'No meal'
-            return (
-              <li key={day.date} className={published ? 'home-meal-week__published' : undefined}>
-                <time dateTime={day.date}>
-                  {formatMealDate(day.date, { weekday: 'short' })}
-                  <span>{formatMealDate(day.date, { day: 'numeric', month: 'short' })}</span>
-                </time>
-                <span className="home-meal-week__mark" aria-hidden="true">
-                  {logged ? <Icon icon={Check} /> : published ? '•' : '—'}
-                </span>
-                <small className="sr-only">{status}</small>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-      {!loading && !error && (
-        <p className="home-meal-week__legend" aria-hidden="true">
-          Last seven days · ✓ Eaten · • Published · — No meal
-        </p>
-      )}
       <details className="home-meal-index">
         <summary>
           <span>View meals and all seven days</span>
           <Icon icon={ChevronDown} />
         </summary>
+        {!loading && !unavailable && (
+          <ol className="home-meal-week" aria-label="Published meals in the last seven days">
+            {[...days].reverse().map((day) => {
+              const logged = day.meals.some((entry) => entry.publication.eatenAt)
+              const published = day.meals.length > 0
+              const status = logged ? 'Eaten' : published ? 'Published' : 'No meal'
+              return (
+                <li key={day.date} className={published ? 'home-meal-week__published' : undefined}>
+                  <time dateTime={day.date}>
+                    {formatMealDate(day.date, { weekday: 'short' })}
+                    <span>{formatMealDate(day.date, { day: 'numeric', month: 'short' })}</span>
+                  </time>
+                  <span className="home-meal-week__mark" aria-hidden="true">
+                    {logged ? <Icon icon={Check} /> : published ? '•' : '—'}
+                  </span>
+                  <small className="sr-only">{status}</small>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+        {!loading && !unavailable && (
+          <p className="home-meal-week__legend" aria-hidden="true">
+            Last seven days · ✓ Eaten · • Published · — No meal
+          </p>
+        )}
         <div className="home-dinners">
           {mealCards.slice(0, 4)}
           {upcoming.length > 4 && (
@@ -188,7 +190,7 @@ export function HomeDinnerSummary() {
             <p className="note">
               {loading
                 ? 'Loading family meals…'
-                : error
+                : unavailable
                   ? 'Couldn’t check published meals.'
                   : 'No family meals have been published yet.'}
             </p>

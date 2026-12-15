@@ -1,3 +1,4 @@
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { Spinner } from '../ui/Spinner'
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from 'react'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
@@ -259,8 +260,9 @@ export function WhereItemForm({
         )}
         <div className="actions">
           <button type="submit" disabled={api.pending || api.offline || (stale && !uncertain)}>
-            {api.pending && <Spinner />}
-            {api.pending ? 'Saving…' : uncertain ? 'Retry this save' : 'Save item'}
+            <BusyButtonContent busy={api.pending} busyLabel="Saving…">
+              {uncertain ? 'Retry this save' : 'Save item'}
+            </BusyButtonContent>
           </button>
           <button
             type="button"

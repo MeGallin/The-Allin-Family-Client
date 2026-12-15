@@ -1,3 +1,4 @@
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { Spinner } from '../../ui/Spinner'
 import { useNow } from '../../../hooks/useNow'
 import { formatPollDeadline, isPollClosed } from '../../../features/polls/poll-deadline'
@@ -131,8 +132,9 @@ export function PollCard({ poll }: { poll: FamilyPollRecord }) {
             }
           }}
         >
-          {saving && saving !== 'close' && saving.optionId === null && <Spinner />}
-          Withdraw my vote
+          <BusyButtonContent busy={!!saving && saving !== 'close' && saving.optionId === null}>
+            Withdraw my vote
+          </BusyButtonContent>
         </button>
       )}
       <p className="note">
@@ -178,8 +180,7 @@ export function PollCard({ poll }: { poll: FamilyPollRecord }) {
                 }
               }}
             >
-              {saving === 'close' && <Spinner />}
-              Close voting
+              <BusyButtonContent busy={saving === 'close'}>Close voting</BusyButtonContent>
             </button>
           )}
           <Link

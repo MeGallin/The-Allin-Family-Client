@@ -1,5 +1,6 @@
 import { useFamilyHome } from '../hooks/useFamilyHome'
 import { LoadingState } from '../components/ui/LoadingState'
+import { RecoveryCard } from '../components/ui/RecoveryCard'
 import { useAppSelector } from './store-hooks'
 import { FamilyRouter } from './FamilyRouter'
 type Props = {
@@ -16,15 +17,14 @@ export default function FamilyApp({ onSessionExpired, ...layoutProps }: Props) {
   if (error) {
     return (
       <main className="app-shell">
-        <section className="surface-card">
-          <h1 className="page-title">Let’s try that again.</h1>
+        <RecoveryCard title="Let’s try that again.">
           <p className="error" role="alert">
             {error}
           </p>
           <button type="button" onClick={retry}>
             Try again
           </button>
-        </section>
+        </RecoveryCard>
       </main>
     )
   }

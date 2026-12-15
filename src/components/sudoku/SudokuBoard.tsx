@@ -1,3 +1,4 @@
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { ActionIndicator } from '../ui/ActionIndicator'
 import { Spinner } from '../ui/Spinner'
@@ -179,12 +180,22 @@ export function SudokuBoard({
           type="button"
           onClick={() => void save()}
           disabled={!dirty || locked || stale || sudoku.offline}
+          aria-busy={(sudoku.pending && !confirmation) || undefined}
         >
-          {sudoku.pending && !confirmation ? <Spinner /> : <Icon icon={Save} />}
-          {sudoku.pending && !confirmation ? 'Saving…' : 'Save progress'}
+          <BusyButtonContent
+            busy={sudoku.pending && !confirmation}
+            busyLabel="Saving…"
+            icon={<Icon icon={Save} />}
+          >
+            Save progress
+          </BusyButtonContent>
         </button>
       </header>
-      {sudoku.refreshing && !refreshingFrom && <Spinner label="Refreshing Sudoku…" />}
+      {sudoku.refreshing && !refreshingFrom && (
+        <span className="sr-only" role="status" aria-live="off" aria-label="Refreshing Sudoku…">
+          Refreshing Sudoku…
+        </span>
+      )}
       <p className="sudoku-board__status" role="status">
         {dirty
           ? 'Unsaved changes — use Save progress.'

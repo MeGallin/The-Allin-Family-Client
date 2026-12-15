@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { DraftProtectionProvider } from '../drafts/DraftProtection'
@@ -7,6 +7,7 @@ import { createAppStore } from '../../app/store'
 import { userReceived } from '../auth/auth-slice'
 import { testUser } from '../../test/fixtures'
 import { AccentPicker } from '../../components/profile/AccentPicker'
+import { ProfileAppearance } from '../../components/profile/ProfileAppearance'
 import { useAppearanceTheme } from './useAppearance'
 import { ACCENT_CHOICES } from './accent-options'
 import { readFileSync } from 'node:fs'
@@ -15,6 +16,11 @@ import {
   browserAccentStorageKey,
   readAccentPreference,
   saveAccentPreference,
+  readBrowserThemeMode,
+  readThemePreference,
+  saveBrowserThemeMode,
+  saveThemePreference,
+  themeStorageKey,
 } from '../../services/appearance-storage'
 
 let paletteStyle: HTMLStyleElement
@@ -33,17 +39,19 @@ beforeEach(() => {
   document.head.append(paletteStyle)
 })
 afterEach(() => {
+  cleanup()
   localStorage.clear()
   document.documentElement.removeAttribute('data-accent')
+  document.documentElement.removeAttribute('data-theme')
   paletteStyle.remove()
 })
 
-function mount(signedIn = true) {
+function mount(signedIn = true, panel = <AccentPicker />) {
   const store = createAppStore()
   if (signedIn) store.dispatch(userReceived(testUser))
   function Appearance() {
     useAppearanceTheme()
-    return <AccentPicker />
+    return panel
   }
   const router = createMemoryRouter([
     {
@@ -60,6 +68,74 @@ function mount(signedIn = true) {
   const view = render(<RouterProvider router={router} />)
   return { store, router, ...view }
 }
+
+describe('colour scheme preferences', () => {
+  const panel = <ProfileAppearance name={testUser.familyName} />
+
+  it('uses the browser hint before sign-in and saves and restores each account’s choice', () => {
+    saveBrowserThemeMode('light')
+    const view = mount(false, panel)
+    expect(document.documentElement.dataset.theme).toBe('light')
+    act(() => {
+      view.store.dispatch(userReceived(testUser))
+    })
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(readThemePreference(testUser.id)).toEqual({ mode: 'light', modePersisted: true })
+    expect(readBrowserThemeMode()).toBe('light')
+
+    act(() => {
+      view.store.dispatch(userReceived({ ...testUser, id: 202 }))
+    })
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(readThemePreference(testUser.id).mode).toBe('light')
+    view.unmount()
+
+    mount(true, panel)
+    expect((screen.getByRole('radio', { name: 'Light' }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(readThemePreference(testUser.id)).toEqual({ mode: 'dark', modePersisted: true })
+  })
+
+  it('syncs the active owner’s saved mode and ignores another owner’s mode', () => {
+    mount(true, panel)
+    const sync = (ownerId: number) => {
+      expect(saveThemePreference(ownerId, 'light')).toBe(true)
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent('storage', { key: themeStorageKey(ownerId), storageArea: localStorage }),
+        )
+      })
+    }
+    sync(202)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    sync(testUser.id)
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('keeps an unsaved mode usable when storage is blocked', () => {
+    const { store } = mount(true, panel)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Storage blocked')
+    })
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    const scheme = within(screen.getByRole('group', { name: 'Colour scheme' }))
+    expect(scheme.getByRole('status').textContent).toContain("couldn't save")
+    act(() => {
+      store.dispatch(userReceived({ ...testUser, profileVersion: 2 }))
+    })
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(readThemePreference(testUser.id).mode).toBe('dark')
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('Storage blocked')
+    })
+    expect(readThemePreference(testUser.id)).toEqual({ mode: 'dark', modePersisted: false })
+  })
+})
 
 describe('personal accent preferences', () => {
   it('restores anonymous custom branding before login without exposing an owner preference', () => {

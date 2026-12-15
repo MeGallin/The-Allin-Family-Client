@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { ActionIndicator } from '../../ui/ActionIndicator'
 import { RemovalNotice } from '../../removals/RemovalNotice'
 import { Link } from 'react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -76,6 +76,7 @@ export function MemoryCard({
               disabled={pending}
               aria-label={(memory.liked ? 'Remove love from ' : 'Love ') + memory.title}
               aria-pressed={memory.liked}
+              aria-busy={reacting || undefined}
               onClick={async (event) => {
                 reactionFocus.current = event.currentTarget
                 setReacting(true)
@@ -86,7 +87,7 @@ export function MemoryCard({
                 }
               }}
             >
-              {reacting ? <Spinner /> : <Icon icon={Heart} />}
+              <ActionIndicator busy={reacting} icon={Heart} />
               <span>
                 {memory.liked ? 'Loved' : 'Love this'} · {memory.reactions}
               </span>

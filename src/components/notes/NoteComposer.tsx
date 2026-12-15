@@ -1,10 +1,10 @@
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { usePersonalNotes } from '../../features/notes/usePersonalNotes'
 import type { NoteDraft, PersonalNote } from '../../features/notes/types'
 import { dateInputValue } from '../../lib/dates'
 import { Modal } from '../ui/Modal'
-import { Spinner } from '../ui/Spinner'
 import './NoteComposer.css'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { DraftConflict } from '../ui/DraftConflict'
@@ -195,14 +195,9 @@ export default function NoteComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || saving || stale} aria-busy={saving}>
-            {saving && <Spinner size="xs" />}{' '}
-            {saving
-              ? 'Saving…'
-              : recovery.uncertain
-                ? 'Retry this save'
-                : original
-                  ? 'Save changes'
-                  : 'Save note'}
+            <BusyButtonContent busy={saving} busyLabel="Saving…">
+              {recovery.uncertain ? 'Retry this save' : original ? 'Save changes' : 'Save note'}
+            </BusyButtonContent>
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 export function useManualRefresh<Control extends string>(
   refresh: () => Promise<void>,
   blocked: boolean,
-  fallback?: RefObject<HTMLButtonElement | null>,
+  fallback?: RefObject<HTMLElement | null>,
 ) {
   const [refreshingFrom, setRefreshingFrom] = useState<Control | null>(null)
   const lastFocused = useRef<HTMLButtonElement | null>(null)

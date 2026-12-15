@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../../hooks/useManualRefresh'
 import { ReportingPeriodSelect } from '../../ui/ReportingPeriodSelect'
 import { useId } from 'react'
 import { useAdminFilters } from '../../../features/admin/useAdminFilters'
@@ -22,6 +23,11 @@ export default function AdminOverview() {
     skipPollingIfUnfocused: true,
   })
   const data = query.currentData
+  const loading = !data && query.isFetching
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'refresh'>(async () => {
+    await query.refetch()
+  }, loading)
+  const refreshing = refreshingFrom !== null
   const leader = data?.features.find((feature) => feature.total > 0)
   const absent =
     data?.people.filter(
@@ -43,18 +49,18 @@ export default function AdminOverview() {
           <ReportingPeriodSelect value={days} onChange={(value) => setFilter('days', value)} />
           <RefreshButton
             label="Refresh overview"
-            disabled={query.isFetching}
-            busy={Boolean(data && query.isFetching)}
-            onClick={() => void query.refetch()}
+            disabled={loading || refreshing}
+            busy={refreshing}
+            onClick={() => void refreshFrom('refresh')}
           />
         </div>
       </div>
       {query.error && (
-        <p className="error" role="alert">
+        <p className="feedback feedback--error" role="alert">
           {shoppingError(query.error)?.message ?? 'Unable to load the overview. Please try again.'}
         </p>
       )}
-      {!data && query.isFetching ? (
+      {loading ? (
         <LoadingState label="Building the family overview…" />
       ) : (
         data && (
@@ -113,7 +119,6 @@ export default function AdminOverview() {
               aria-labelledby={id + '-direction'}
             >
               <header>
-                <p className="admin-overview__eyebrow">Planning ahead</p>
                 <h2 id={id + '-direction'}>Where to focus next</h2>
               </header>
               <ul>

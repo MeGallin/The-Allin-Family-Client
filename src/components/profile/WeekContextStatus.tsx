@@ -1,32 +1,40 @@
 import type { WeekContext } from '../../features/week-context/types'
 import { FriendlyTime } from '../ui/FriendlyTime'
 import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import './WeekContextStatus.css'
 
 export function WeekContextStatus({
   data,
   loading,
   error,
+  retrying,
   retry,
 }: {
   data?: WeekContext
   loading: boolean
   error: boolean
+  retrying: boolean
   retry: () => void
 }) {
   return (
     <div className="week-context-status" aria-live="polite">
-      {loading && (
-        <span>
-          <Spinner size="xs" />{' '}
-          {data ? 'Refreshing weather and bank holidays…' : 'Loading weather and bank holidays…'}
+      {loading && !retrying && (
+        <span className="loading-indicator-delay">
+          <Spinner size="xs" /> Loading weather and bank holidays…
         </span>
       )}
-      {error && !loading && (
+      {(retrying || (error && !loading)) && (
         <span>
           Weather and bank holidays are unavailable.{' '}
-          <button type="button" className="text-button" onClick={retry}>
-            Try again
+          <button
+            type="button"
+            className="text-button"
+            onClick={retry}
+            disabled={retrying}
+            aria-busy={retrying}
+          >
+            <BusyButtonContent busy={retrying}>Try again</BusyButtonContent>
           </button>
         </span>
       )}

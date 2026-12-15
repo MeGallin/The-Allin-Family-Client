@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
 import { useRemovals } from '../removals/useRemovals'
@@ -12,21 +13,24 @@ export function usePolls() {
   const [, mutation] = pollsApi.useChangePollMutation({ fixedCacheKey: 'shared-poll-write' })
   const ui = useAppSelector((state) => state.pollsUi)
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
+  const manual = useManualRefresh(async () => {
+    mutation.reset()
+    await dispatch(
+      pollsApi.endpoints.getPolls.initiate(undefined, { subscribe: false, forceRefetch: true }),
+    )
+  }, false)
   return {
     polls: query.data?.polls ?? [],
-    loading: !query.data && (query.isLoading || query.isUninitialized),
+    loading: !query.data && (query.isFetching || query.isUninitialized),
     refreshing: query.isFetching,
+    hasSnapshot: !!query.data,
     pending: ui.busy,
     feedback: ui.feedback,
     failure,
     error: failure?.message ?? '',
     clearError: mutation.reset,
-    refresh: () => {
-      mutation.reset()
-      void dispatch(
-        pollsApi.endpoints.getPolls.initiate(undefined, { subscribe: false, forceRefetch: true }),
-      )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => void manual.refreshFrom('refresh'),
     add: (draft: PollDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
       dispatch(executePollWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),
     edit: (

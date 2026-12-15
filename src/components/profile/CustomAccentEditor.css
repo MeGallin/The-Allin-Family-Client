@@ -99,7 +99,7 @@
 .custom-accent__sample-button {
   padding: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--color-accent);
+  background: var(--color-action);
   color: var(--color-text-on-action);
   font-weight: var(--weight-heading);
 }

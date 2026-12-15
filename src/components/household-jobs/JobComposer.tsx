@@ -1,4 +1,4 @@
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { useId, useRef, useState, type FormEvent } from 'react'
@@ -171,8 +171,9 @@ export function JobComposer({
         )}
         <div className="actions">
           <button disabled={busy || stale || !draft.title.trim()}>
-            {busy && <Spinner />}
-            {busy ? 'Saving…' : recovery.uncertain ? 'Retry this save' : 'Save job'}
+            <BusyButtonContent busy={busy} busyLabel="Saving…">
+              {recovery.uncertain ? 'Retry this save' : 'Save job'}
+            </BusyButtonContent>
           </button>
           <button
             type="button"

@@ -1,4 +1,9 @@
-export type AccentPalette = { surface: string; raised: string; actionInk: string }
+export type AccentPalette = {
+  surface: string
+  raised: string
+  actionInk: string
+  extraSurfaces?: string[]
+}
 
 function opaqueHex(input: string): string {
   const value = input.trim()
@@ -46,6 +51,12 @@ export function readAccentPalette(root = document.documentElement): AccentPalett
   return {
     surface: opaqueHex(style.getPropertyValue('--color-surface')),
     raised: opaqueHex(style.getPropertyValue('--color-surface-raised')),
+    extraSurfaces: [
+      '--color-page',
+      '--color-surface-muted',
+      '--color-home-diary',
+      '--color-surface-dark',
+    ].map((role) => opaqueHex(style.getPropertyValue(role))),
     // Read an immutable base role, never the inline custom-accent output.
     actionInk: opaqueHex(style.getPropertyValue('--color-action-ink')),
   }

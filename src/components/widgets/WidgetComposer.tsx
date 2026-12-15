@@ -1,4 +1,4 @@
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { useCreateRecovery } from '../../hooks/useCreateRecovery'
 import { validateWidget, widgetText } from '../../features/widgets/widget-validation'
 import { useId, useRef, useState, type FormEvent } from 'react'
@@ -25,8 +25,18 @@ export default function WidgetComposer({
   onSaved: () => void
   onRemoveMeal: (meal: WidgetMeal) => void
 }) {
-  const { widgets, add, edit, pending, refreshing, offline, error, clearError, refresh } =
-    useWidgets()
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const {
+    widgets,
+    add,
+    edit,
+    pending,
+    manuallyRefreshing,
+    offline,
+    error,
+    clearError,
+    refreshFromButton,
+  } = useWidgets(cancelRef)
   const recovery = useCreateRecovery<{ body: WidgetDraft; key: string }>(({ body, key }, failed) =>
     add(body, key, failed),
   )
@@ -222,30 +232,31 @@ export default function WidgetComposer({
             {validation || error}
           </p>
         )}
-        {error && (
+        {(error || manuallyRefreshing) && (
           <button
             type="button"
             className="text-button"
-            disabled={pending || refreshing}
-            onClick={refresh}
+            disabled={pending}
+            aria-disabled={manuallyRefreshing || undefined}
+            aria-busy={manuallyRefreshing || undefined}
+            onClick={(event) => void refreshFromButton(event.currentTarget)}
           >
-            {refreshing && <Spinner />}
-            Check saved changes
+            <BusyButtonContent busy={manuallyRefreshing}>Check saved changes</BusyButtonContent>
           </button>
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale || offline}>
-            {pending && <Spinner />}
-            {pending
-              ? 'Saving…'
-              : recovery.uncertain
+            <BusyButtonContent busy={pending} busyLabel="Saving…">
+              {recovery.uncertain
                 ? 'Retry this save'
                 : original
                   ? 'Save choices'
                   : 'Install widget'}
+            </BusyButtonContent>
           </button>
           <button
             type="button"
+            ref={cancelRef}
             className="secondary"
             disabled={pending}
             onClick={() => guard.close(onClose)}

@@ -1,3 +1,5 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { Spinner } from '../ui/Spinner'
 import { Link } from 'react-router'
 import { useRef, useState } from 'react'
@@ -53,6 +55,12 @@ export default function DailyWordResults() {
     ...live,
     skip: !owner || live.skip,
   })
+  const resultsRefresh = useManualRefresh(async () => {
+    await query.refetch()
+  }, query.isUninitialized || word.offline)
+  const statusRefresh = useManualRefresh(word.refresh, word.offline || word.pending)
+  const refreshingResults = resultsRefresh.refreshingFrom === 'results'
+  const refreshingStatus = statusRefresh.refreshingFrom === 'status'
   const error = shoppingError(query.error)
   return (
     <ContentSurface className="daily-word-results">
@@ -90,7 +98,6 @@ export default function DailyWordResults() {
         Finished results from the last seven London days. Everyone’s words and guesses stay private.
       </p>
       {word.loading && <Spinner label="Opening your Daily Word status…" />}
-      {word.refreshing && !word.loading && <Spinner label="Refreshing your Daily Word status…" />}
       {query.isLoading && <LoadingState label="Opening shared results…" />}
       {error && (
         <p role="alert" className="error">
@@ -103,7 +110,8 @@ export default function DailyWordResults() {
         </p>
       )}
       {message && <p role="status">{message}</p>}
-      {retry.current && (!word.pending || retrying) && (word.failure || unresolved) && (
+      {((retry.current && (!word.pending || retrying) && (word.failure || unresolved)) ||
+        refreshingStatus) && (
         <div className="dw-notice">
           <p>
             {uncertain
@@ -112,24 +120,30 @@ export default function DailyWordResults() {
           </p>
           <button
             type="button"
-            disabled={word.pending || word.offline}
-            onClick={() => void withdraw(retry.current!.day, true)}
+            disabled={word.pending || word.offline || refreshingStatus}
+            aria-busy={(word.pending && retrying) || undefined}
+            onClick={() => {
+              if (retry.current) void withdraw(retry.current.day, true)
+            }}
           >
-            {word.pending && retrying && <Spinner />}
-            Retry withdrawal
+            <BusyButtonContent busy={word.pending && retrying}>Retry withdrawal</BusyButtonContent>
           </button>
           {!uncertain && (
             <button
               type="button"
               className="secondary"
-              onClick={() => {
+              disabled={word.offline || word.pending}
+              aria-busy={refreshingStatus || undefined}
+              aria-disabled={refreshingStatus || undefined}
+              onClick={async (event) => {
+                if (refreshingStatus) return
+                const trigger = event.currentTarget
+                await statusRefresh.refreshFrom('status', trigger)
                 retry.current = null
-                word.clearError()
-                word.refresh()
                 setMessage('Latest status requested.')
               }}
             >
-              Load latest status
+              <BusyButtonContent busy={refreshingStatus}>Load latest status</BusyButtonContent>
             </button>
           )}
         </div>
@@ -137,11 +151,12 @@ export default function DailyWordResults() {
       <button
         type="button"
         className="secondary"
-        disabled={query.isFetching}
-        onClick={() => void query.refetch()}
+        disabled={word.offline || query.isUninitialized || (query.isLoading && !refreshingResults)}
+        aria-busy={refreshingResults || undefined}
+        aria-disabled={refreshingResults || undefined}
+        onClick={() => void resultsRefresh.refreshFrom('results')}
       >
-        {query.isFetching && !query.isLoading && <Spinner />}
-        Refresh results
+        <BusyButtonContent busy={refreshingResults}>Refresh results</BusyButtonContent>
       </button>
       {query.data &&
         (query.data.results.length ? (
@@ -164,12 +179,17 @@ export default function DailyWordResults() {
                         !!retry.current ||
                         !!word.removals['daily-word']
                       }
+                      aria-busy={
+                        (word.pending && !retrying && retry.current?.day === result.date) ||
+                        undefined
+                      }
                       onClick={() => void withdraw(result.date)}
                     >
-                      {word.pending && !retrying && retry.current?.day === result.date && (
-                        <Spinner />
-                      )}
-                      Withdraw my result
+                      <BusyButtonContent
+                        busy={word.pending && !retrying && retry.current?.day === result.date}
+                      >
+                        Withdraw my result
+                      </BusyButtonContent>
                     </button>
                   ) : (
                     <Link to={WORD_PATH}>Reinstall to manage my result</Link>

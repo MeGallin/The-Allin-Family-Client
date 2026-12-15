@@ -1,4 +1,4 @@
-import { Spinner } from '../../components/ui/Spinner'
+import { BusyButtonContent } from '../../components/ui/BusyButtonContent'
 import { ContentSurface } from '../../components/ui/ContentSurface'
 import { useCollectionWindow } from '../../hooks/useCollectionWindow'
 import { CollectionMore } from '../../components/ui/CollectionMore'
@@ -24,6 +24,7 @@ export default function MemoriesPage() {
     memories,
     loading,
     refreshing,
+    manuallyRefreshing,
     readError,
     error,
     feedback,
@@ -58,19 +59,19 @@ export default function MemoriesPage() {
     clearError()
   }
   return (
-    <div className="page-stack page-enter">
+    <div className="page-stack page-enter memories-page">
       <PageHeader
-        title="Our memories"
+        title="Memories"
         description="Photos, stories and little things worth keeping. Shared and saved for the family."
         action={
           <Link className="button-link" to="?compose=memory" onClick={clearError}>
             <Icon icon={Camera} />
-            Share a moment
+            Add memory
           </Link>
         }
       />
-      <div className="content-layout">
-        <ContentSurface>
+      <div className="memories-page__album">
+        <ContentSurface className="memories-page__collection">
           <div className="memories-page__status">
             <p role="status" className="note">
               {feedback ||
@@ -80,8 +81,8 @@ export default function MemoriesPage() {
             </p>
             <RefreshButton
               label="Refresh memories"
-              disabled={pending || loading}
-              busy={!loading && refreshing && !error}
+              disabled={pending || loading || manuallyRefreshing}
+              busy={manuallyRefreshing && !error}
               onClick={refresh}
             />
           </div>
@@ -93,16 +94,16 @@ export default function MemoriesPage() {
                   type="button"
                   className="secondary"
                   onClick={refresh}
-                  disabled={pending || refreshing}
+                  disabled={pending || manuallyRefreshing}
+                  aria-busy={manuallyRefreshing || undefined}
                 >
-                  {!loading && refreshing && <Spinner />}
-                  Try again
+                  <BusyButtonContent busy={manuallyRefreshing}>Try again</BusyButtonContent>
                 </button>
               )}
             </p>
           )}
           {loading ? (
-            <LoadingState label="Loading family memories…" />
+            !manuallyRefreshing && !readError && <LoadingState label="Loading family memories…" />
           ) : memories.length ? (
             <>
               <div className="memories-grid">
@@ -120,7 +121,7 @@ export default function MemoriesPage() {
             )
           )}
         </ContentSurface>
-        <aside className="content-layout__aside" aria-label="Memory history">
+        <aside aria-label="Memory history">
           <ContentSurface>
             <MemoryActivity />
           </ContentSurface>

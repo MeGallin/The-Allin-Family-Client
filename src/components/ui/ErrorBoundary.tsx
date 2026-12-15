@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, type ReactNode } from 'react'
+import { RecoveryCard } from './RecoveryCard'
 import './ErrorBoundary.css'
 
 type Props = { children: ReactNode; fallback?: ReactNode; resetKey?: string }
@@ -15,10 +16,7 @@ export function ErrorRecovery({
   const Container = embedded ? 'div' : 'main'
   return (
     <Container className="error-recovery">
-      <section className="surface-card">
-        <h1 className="page-title" ref={heading} tabIndex={-1}>
-          Let’s try that again.
-        </h1>
+      <RecoveryCard title="Let’s try that again." headingRef={heading}>
         <p role="alert">This part of your family space could not be loaded.</p>
         <div className="actions">
           <button type="button" onClick={() => window.location.reload()}>
@@ -30,7 +28,7 @@ export function ErrorRecovery({
             </a>
           )}
         </div>
-      </section>
+      </RecoveryCard>
     </Container>
   )
 }

@@ -197,8 +197,9 @@ describe('Fuel Prices workspace', () => {
     expect(screen.getByText(/These prices are over an hour old/)).toBeTruthy()
     expect(search).toHaveBeenCalledTimes(1)
   })
-  it('searches only on submission, shows units and distinct times, clears results when criteria change', async () => {
-    search.mockResolvedValue(prices)
+  it('keeps the applied results and their criteria until the replacement search succeeds', async () => {
+    const replacement = deferred<FuelPrices>()
+    search.mockResolvedValueOnce(prices).mockReturnValueOnce(replacement.promise)
     setup()
     expect(search).not.toHaveBeenCalled()
     submit()
@@ -220,16 +221,19 @@ describe('Fuel Prices workspace', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'UK postcode' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Radius' }), { target: { value: '10' } })
     fireEvent.click(screen.getByRole('radio', { name: 'Diesel · B7' }))
-    expect(screen.queryByText('Example Station')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(screen.getByText('Example Station')).toBeTruthy()
+    expect(screen.getByText('Petrol · E10 · 5 miles · Nearest first')).toBeTruthy()
+    submit('GU3 1NA')
     await waitFor(() =>
-      expect(search).toHaveBeenLastCalledWith(
-        'SW1A1AA',
-        'B7_STANDARD',
-        10,
-        expect.any(AbortSignal),
-      ),
+      expect(search).toHaveBeenLastCalledWith('GU31NA', 'B7_STANDARD', 10, expect.any(AbortSignal)),
     )
+    expect(screen.getByText('Example Station')).toBeTruthy()
+    expect(screen.getByText('SW1A 1AA')).toBeTruthy()
+    expect(screen.getByLabelText('E10 price range')).toBeTruthy()
+    await act(async () => replacement.resolve({ ...prices, data: [] }))
+    expect(screen.queryByText('Example Station')).toBeNull()
+    expect(screen.getByText('GU3 1NA')).toBeTruthy()
+    expect(screen.getByText('Diesel · B7 · 10 miles · Nearest first')).toBeTruthy()
   })
   it('compares every selected-grade price, pages ten at a time, and sorts existing results', async () => {
     const example = prices.data[0]
@@ -310,18 +314,23 @@ describe('Fuel Prices workspace', () => {
   })
   it('cancels and ignores a late response, and aborts on leaving', async () => {
     const first = deferred<FuelPrices>()
-    search.mockReturnValue(first.promise)
+    search.mockResolvedValueOnce(prices).mockReturnValueOnce(first.promise)
     const view = setup()
     submit()
-    const signal = search.mock.calls[0][3] as AbortSignal
+    await screen.findByText('Example Station')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit search' }))
+    submit('GU3 1NA')
+    const signal = search.mock.calls[1][3] as AbortSignal
     fireEvent.click(screen.getByRole('button', { name: 'Cancel search' }))
     expect(signal.aborted).toBe(true)
-    await act(async () => first.resolve(prices))
-    expect(screen.queryByText('Example Station')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'UK postcode' }))
+    await act(async () => first.resolve({ ...prices, data: [] }))
+    expect(screen.getByText('Example Station')).toBeTruthy()
+    expect(screen.getByText('SW1A 1AA')).toBeTruthy()
     const next = deferred<FuelPrices>()
     search.mockReturnValue(next.promise)
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    const nextSignal = search.mock.calls[1][3] as AbortSignal
+    const nextSignal = search.mock.calls[2][3] as AbortSignal
     view.unmount()
     expect(nextSignal.aborted).toBe(true)
   })

@@ -1,4 +1,4 @@
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, LockKeyhole, RotateCw, Send } from 'lucide-react'
 import type { DinnerSpin, FamilyWidget } from '../../features/widgets/types'
@@ -155,15 +155,57 @@ export function DinnerSpinner({
       </WidgetHelp>
       <div className="dinner-spinner__stage">
         <DinnerWheel meals={widget.meals} rotation={rotation} />
-        <div className="dinner-spinner__intro">
+        <div className="dinner-spinner__choice">
+          {widget.meals.length < 2 && (
+            <p className="note" role="status">
+              This wheel needs at least two meals. Its owner can add them in Widget settings.
+            </p>
+          )}
+          {spinError && (
+            <p className="error" role="alert">
+              {spinError}
+            </p>
+          )}
+          <div
+            className={'dinner-spinner__result' + (displayed ? ' has-pick' : '')}
+            role="status"
+            aria-live="polite"
+          >
+            <div>
+              <p className="eyebrow">
+                {animating
+                  ? 'Choosing privately'
+                  : displayed
+                    ? 'Your private trial'
+                    : 'Only you can see this'}
+              </p>
+              <h3>{animating ? 'Round we go…' : (displayed?.meal ?? 'What’s for dinner?')}</h3>
+              <p className="note">
+                {!animating && displayed ? (
+                  <>
+                    Only you can see this trial · <FriendlyTime value={displayed.occurredAt} />
+                  </>
+                ) : (
+                  'Every meal has an equal chance.'
+                )}
+              </p>
+            </div>
+            <Icon icon={LockKeyhole} />
+          </div>
           <div className="dinner-spinner__actions">
             <button
               type="button"
               disabled={disabled || animating || widget.meals.length < 2}
+              aria-busy={requestPending || animating || undefined}
               onClick={() => void spin()}
             >
-              {requestPending ? <Spinner /> : <Icon icon={RotateCw} />}
-              {animating ? 'Choosing dinner…' : displayed ? 'Spin again' : 'Spin for dinner'}
+              <BusyButtonContent
+                busy={requestPending || animating}
+                busyLabel="Choosing dinner…"
+                icon={<Icon icon={RotateCw} />}
+              >
+                {displayed ? 'Spin again' : 'Spin for dinner'}
+              </BusyButtonContent>
             </button>
             {onViewMeals && (
               <button type="button" className="text-button" onClick={onViewMeals}>
@@ -171,81 +213,45 @@ export function DinnerSpinner({
               </button>
             )}
           </div>
+          {displayed && !animating && widget.visibility === 'family' && (
+            <div className="dinner-spinner__publish">
+              <p className="note">
+                {!available
+                  ? 'This meal changed or was removed. Spin again from the current choices.'
+                  : repeated
+                    ? 'Same meal again? Every spin is independent. Keep it or try another spin.'
+                    : 'Happy with this pick? Publish it so the family can respond.'}
+              </p>
+              <button
+                type="button"
+                className="secondary"
+                disabled={
+                  disabled ||
+                  !available ||
+                  widget.publications.some((publication) => publication.spinId === displayed.id)
+                }
+                onClick={() => setPublishing(displayed)}
+              >
+                <Icon
+                  icon={
+                    widget.publications.some((publication) => publication.spinId === displayed.id)
+                      ? Check
+                      : Send
+                  }
+                />
+                {widget.publications.some((publication) => publication.spinId === displayed.id)
+                  ? 'This trial was published'
+                  : 'Publish this pick'}
+              </button>
+            </div>
+          )}
+          {widget.visibility === 'private' && (
+            <p className="note dinner-spinner__disclaimer">
+              Only you can see this wheel and its trials.
+            </p>
+          )}
         </div>
       </div>
-      {widget.meals.length < 2 && (
-        <p className="note" role="status">
-          This wheel needs at least two meals. Its owner can add them in Widget settings.
-        </p>
-      )}
-      {spinError && (
-        <p className="error" role="alert">
-          {spinError}
-        </p>
-      )}
-      <div
-        className={'dinner-spinner__result' + (displayed ? ' has-pick' : '')}
-        role="status"
-        aria-live="polite"
-      >
-        <div>
-          <p className="eyebrow">
-            {animating
-              ? 'Choosing privately'
-              : displayed
-                ? 'Your private trial'
-                : 'Only you can see this'}
-          </p>
-          <h3>{animating ? 'Round we go…' : (displayed?.meal ?? 'What’s for dinner?')}</h3>
-          <p className="note">
-            {!animating && displayed ? (
-              <>
-                Only you can see this trial · <FriendlyTime value={displayed.occurredAt} />
-              </>
-            ) : (
-              'Every meal has an equal chance.'
-            )}
-          </p>
-        </div>
-        <Icon icon={LockKeyhole} />
-      </div>
-      {displayed && !animating && widget.visibility === 'family' && (
-        <div className="dinner-spinner__publish">
-          <p className="note">
-            {!available
-              ? 'This meal changed or was removed. Spin again from the current choices.'
-              : repeated
-                ? 'Same meal again? Every spin is independent. Keep it or try another spin.'
-                : 'Happy with this pick? Publish it so the family can respond.'}
-          </p>
-          <button
-            type="button"
-            className="secondary"
-            disabled={
-              disabled ||
-              !available ||
-              widget.publications.some((publication) => publication.spinId === displayed.id)
-            }
-            onClick={() => setPublishing(displayed)}
-          >
-            <Icon
-              icon={
-                widget.publications.some((publication) => publication.spinId === displayed.id)
-                  ? Check
-                  : Send
-              }
-            />
-            {widget.publications.some((publication) => publication.spinId === displayed.id)
-              ? 'This trial was published'
-              : 'Publish this pick'}
-          </button>
-        </div>
-      )}
-      {widget.visibility === 'private' && (
-        <p className="note dinner-spinner__disclaimer">
-          Only you can see this wheel and its trials.
-        </p>
-      )}
       {publishing && (
         <Suspense fallback={<LoadingState label="Opening your dinner suggestion…" />}>
           <PublishDinner widget={widget} spin={publishing} onClose={() => setPublishing(null)} />

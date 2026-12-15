@@ -1,29 +1,13 @@
 :root {
-  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Nimbus-inspired navy surfaces, cyan actions and electric-blue highlights. */
-  --color-page: #070d18;
-  --color-home-page: #0b111b;
-  --color-home-diary: #101a29;
-  --color-surface: #101c30;
-  --color-surface-raised: #16263d;
-  --color-surface-muted: #0c1524;
-  --color-surface-dark: #050912;
-  --color-text: #f4f9ff;
-  --color-text-muted: #b2c4da;
   --color-text-on-dark: #f4f9ff;
-  /* Immutable base ink is sampled by the custom-accent contrast boundary. */
-  --color-action-ink: #041925;
   --color-text-on-action: var(--color-action-ink);
-  --color-border: #293c56;
-  --color-border-strong: #5b7595;
   --color-accent: var(--accent-cyan);
   --color-accent-highlight: var(--accent-cyan-highlight);
-  --color-accent-deep: #0e74e9;
   --color-accent-soft: var(--accent-cyan-soft);
   /* Shared shopping priority follows the personal accent. */
   --color-important: var(--color-accent);
@@ -37,31 +21,17 @@
   --color-action: var(--color-accent);
   --color-action-hover: var(--color-accent-highlight);
   --color-link: var(--color-accent-highlight);
-  --color-success: #6ee7b7;
-  --color-error: #fda4af;
-  --color-error-soft: #351a2c;
-  --color-warning: #f8d86b;
-  --color-warning-strong: #ffba6b;
-  --color-backdrop: rgb(3 8 16 / 78%);
-  --color-focus: var(--color-accent-highlight);
   --color-scrollbar-track: var(--color-surface-muted);
-  --color-scrollbar-thumb: color-mix(in srgb, var(--color-accent) 60%, var(--color-accent-deep));
   --color-scrollbar-thumb-hover: var(--color-accent);
   --color-scrollbar-thumb-active: var(--color-action-hover);
-  --background-page:
-    radial-gradient(ellipse at 10% 0%, rgb(14 116 233 / 18%), transparent 48%),
-    radial-gradient(
-      ellipse at 100% 60%,
-      color-mix(in srgb, var(--color-accent) 7%, transparent),
-      transparent 48%
-    );
+  --background-page: none;
 
   /* Inter is self-hosted through fonts.css; no third-party font requests. */
   --font-body: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-display: var(--font-body);
+  --font-display: Georgia, 'Times New Roman', serif;
   --font-mono: 'SFMono-Regular', Consolas, monospace;
-  --weight-heading: 650;
-  --weight-display: 700;
+  --weight-heading: 500;
+  --weight-display: 500;
 
   /* Type scale */
   --text-caption: 0.6875rem;
@@ -97,35 +67,89 @@
   --calendar-tile-header: 3.25rem;
   --calendar-tile-footer: calc(var(--control-min-height) + var(--space-1) + 1px);
   --calendar-tile-gap: 0.375rem;
-  --radius-control: 0.5rem;
-  --radius-card: 0.75rem;
-  --radius-panel: 0.875rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.125rem;
   --radius-pill: 9999px;
   --scrollbar-size: var(--space-2);
   --scrollbar-thumb-min: var(--space-6);
-  --shadow-card: 0 8px 24px rgb(0 0 0 / 16%);
   --line-compact: 1.4;
   --section-gap: clamp(1.5rem, 2vw, 2rem);
   --text-key-date: clamp(2.75rem, 6vw, 4rem);
-  --shadow-raised: 0 24px 56px rgb(0 0 0 / 36%);
-  --shadow-action: 0 4px 20px color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --shadow-action: none;
   --content-width: 45rem;
   --dashboard-width: 82rem;
   --sidebar-width: 14rem;
   --mobile-nav-height: 5rem;
-  --panel-padding: clamp(1rem, 3vw, 1.5rem);
+  --panel-padding: min(clamp(1rem, 3vw, 1.5rem), max(16px, 5vw));
   --icon-size: 1.25rem;
   /* Brand sizes share one 10:11 SVG; wordmark lettering is half the shield width. */
   --brand-shield-small: 2.5rem;
   --brand-shield-medium: 3rem;
   --brand-shield-large: 5rem;
   --brand-shield-ratio: 10 / 11;
-  --page-gutter: clamp(1.25rem, 5vw, 2rem);
+  --page-gutter: min(clamp(1.25rem, 5vw, 2rem), max(20px, 6.25vw));
   --control-min-height: 3rem;
-  --focus-ring: 0 0 0 5px color-mix(in srgb, var(--color-accent) 18%, transparent);
+  --focus-ring: 0 0 0 5px color-mix(in srgb, var(--color-focus) 18%, transparent);
   --motion-fast: 150ms;
   --motion-medium: 220ms;
   --motion-loading: 900ms;
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --control-transition: var(--motion-fast) var(--motion-ease);
+}
+
+/* Hearth Slate Blue-Grey, with dark as the fallback for existing accounts. */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #202b35;
+  --color-home-page: #202b35;
+  --color-home-diary: #283744;
+  --color-surface: #303e4c;
+  --color-surface-raised: #3a4958;
+  --color-surface-muted: #293745;
+  --color-surface-dark: #202b35;
+  --color-text: #f7f8fa;
+  --color-text-muted: #c3d2df;
+  --color-action-ink: #152b29;
+  --color-border: #506274;
+  --color-border-strong: #899daf;
+  --color-accent-deep: #50bab0;
+  --color-success: #a5e5b6;
+  --color-error: #ffb9c4;
+  --color-error-soft: #54323e;
+  --color-warning: #f8d86b;
+  --color-warning-strong: #ffbb82;
+  --color-backdrop: rgb(11 19 28 / 74%);
+  --color-focus: #ffb380;
+  --color-scrollbar-thumb: #8296a8;
+  --shadow-card: 0 8px 24px rgb(12 19 26 / 18%);
+  --shadow-raised: 0 20px 52px rgb(12 19 26 / 40%);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-page: #e7edf3;
+  --color-home-page: #e7edf3;
+  --color-home-diary: #edf2f7;
+  --color-surface: #f9fbfd;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #e8eff5;
+  --color-surface-dark: #dbe6f0;
+  --color-text: #203141;
+  --color-text-muted: #506578;
+  --color-action-ink: #ffffff;
+  --color-border: #c8d4df;
+  --color-border-strong: #6f8498;
+  --color-accent-deep: #175342;
+  --color-success: #1b663f;
+  --color-error: #a33250;
+  --color-error-soft: #fbe9ee;
+  --color-warning: #6e5000;
+  --color-warning-strong: #8b460d;
+  --color-backdrop: rgb(32 49 65 / 62%);
+  --color-focus: #a14c20;
+  --color-scrollbar-thumb: #758a9d;
+  --shadow-card: 0 8px 24px rgb(32 49 65 / 7%);
+  --shadow-raised: 0 20px 52px rgb(32 49 65 / 22%);
 }

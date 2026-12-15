@@ -1,4 +1,4 @@
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useNow } from '../../hooks/useNow'
@@ -173,30 +173,34 @@ function PublishedMeal({
               className={mine === 'agree' ? '' : 'secondary'}
               aria-pressed={mine === 'agree'}
               disabled={busy || !!latest.eatenAt}
+              aria-busy={saving === 'agree' || undefined}
               onClick={() => void save('agree', latest)}
             >
-              {saving === 'agree' ? <Spinner /> : <Icon icon={Check} />}
-              Happy with that
+              <BusyButtonContent busy={saving === 'agree'} icon={<Icon icon={Check} />}>
+                Happy with that
+              </BusyButtonContent>
             </button>
             <button
               type="button"
               className="secondary"
               aria-pressed={mine === 'another'}
               disabled={busy || !!latest.eatenAt}
+              aria-busy={saving === 'another' || undefined}
               onClick={() => void save('another', latest)}
             >
-              {saving === 'another' ? <Spinner /> : <Icon icon={RotateCw} />}
-              Suggest another
+              <BusyButtonContent busy={saving === 'another'} icon={<Icon icon={RotateCw} />}>
+                Suggest another
+              </BusyButtonContent>
             </button>
             {mine && (
               <button
                 type="button"
                 className="text-button"
                 disabled={busy || !!latest.eatenAt}
+                aria-busy={saving === null || undefined}
                 onClick={() => void save(null, latest)}
               >
-                {saving === null && <Spinner />}
-                Clear my response
+                <BusyButtonContent busy={saving === null}>Clear my response</BusyButtonContent>
               </button>
             )}
           </div>
@@ -227,14 +231,15 @@ function PublishedMeal({
             type="button"
             className="secondary"
             disabled={busy}
+            aria-busy={saving === 'eaten' || undefined}
             onClick={() => void save('eaten', latest)}
           >
-            {saving === 'eaten' ? (
-              <Spinner />
-            ) : (
-              <Icon icon={latest.eatenAt ? RotateCw : Utensils} />
-            )}
-            {latest.eatenAt ? 'Correct eaten record' : 'Mark as eaten'}
+            <BusyButtonContent
+              busy={saving === 'eaten'}
+              icon={<Icon icon={latest.eatenAt ? RotateCw : Utensils} />}
+            >
+              {latest.eatenAt ? 'Correct eaten record' : 'Mark as eaten'}
+            </BusyButtonContent>
           </button>
         </div>
       )}

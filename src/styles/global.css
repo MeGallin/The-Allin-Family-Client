@@ -148,6 +148,10 @@ select:focus-visible {
   border-color: var(--color-action);
 }
 
+:is(input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
 button {
   min-height: var(--control-min-height);
   padding: 0.65rem 1.125rem;

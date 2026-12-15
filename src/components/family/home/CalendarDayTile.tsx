@@ -17,6 +17,7 @@ import { calendarEventPath } from '../../../features/calendar/calendar-selection
 import './CalendarDayTile.css'
 
 export type CalendarDayTileProps = {
+  agenda?: boolean
   date: Date
   calendarHref: string
   isToday: boolean
@@ -34,6 +35,7 @@ export type CalendarDayTileProps = {
 
 /** Split glance presentation only. The parent supplies saved data and service indicators. */
 export function CalendarDayTile({
+  agenda = false,
   date,
   calendarHref,
   isToday,
@@ -111,6 +113,7 @@ export function CalendarDayTile({
         className={
           'calendar-day-tile week-planner__day' +
           (!plansUnavailable && plans.length ? ' has-plans' : '') +
+          (agenda ? ' calendar-day-tile--agenda' : '') +
           (isToday ? ' is-today' : '') +
           (weekend ? ' is-weekend' : '') +
           (holiday ? ' is-holiday' : '')
@@ -141,7 +144,11 @@ export function CalendarDayTile({
             <button
               type="button"
               className="button-quiet calendar-day-tile__plan has-plan"
-              aria-label={`${plans[0].title}. ${planAction}. ${summary} for ${dayLabel}`}
+              aria-label={
+                agenda
+                  ? `View ${summary} for ${dayLabel}`
+                  : `${plans[0].title}. ${planAction}. ${summary} for ${dayLabel}`
+              }
               onClick={() =>
                 setSearch(
                   (current) => {
@@ -153,7 +160,14 @@ export function CalendarDayTile({
                 )
               }
             >
-              {planSummary}
+              {agenda ? (
+                <>
+                  <span>{plans.length === 1 ? 'Plan details' : 'All plan details'}</span>
+                  <Icon icon={ArrowUpRight} />
+                </>
+              ) : (
+                planSummary
+              )}
             </button>
           ) : (
             <Link
@@ -165,6 +179,19 @@ export function CalendarDayTile({
             </Link>
           )}
         </div>
+        {agenda && !plansUnavailable && plans.length > 0 && (
+          <ul className="calendar-day-tile__agenda">
+            {plans.map((plan) => (
+              <li key={plan.id}>
+                <Link to={calendarEventPath(plan, dayKey)}>
+                  <span>{plan.allDay ? 'All day' : formatEventTime(plan.startsAt)}</span>
+                  <strong>{plan.title}</strong>
+                  <Icon icon={ArrowUpRight} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="calendar-day-tile__forecast button-quiet-scope">{forecast}</div>
         <div className="calendar-day-tile__footer">
           <IndicatorStrip

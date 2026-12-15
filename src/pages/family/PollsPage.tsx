@@ -26,7 +26,8 @@ import './PollsPage.css'
 const PollComposer = lazy(() => import('../../components/family/polls/PollComposer'))
 const PollRemoval = lazy(() => import('../../components/family/polls/PollRemoval'))
 export default function PollsPage({ embedded = false }: { embedded?: boolean }) {
-  const { polls, loading, refreshing, pending, error, feedback, refresh, clearError } = usePolls()
+  const { polls, loading, manuallyRefreshing, pending, error, feedback, refresh, clearError } =
+    usePolls()
   const now = useNow()
   const user = useAppSelector((state) => state.auth.user)
   const { params, update } = useUrlFilters()
@@ -95,12 +96,12 @@ export default function PollsPage({ embedded = false }: { embedded?: boolean }) 
         <div className="actions">{create}</div>
       ) : (
         <PageHeader
-          title="Have a say"
+          title="Family polls"
           description="Shared questions, one vote each, and results everyone can see."
           action={create}
         />
       )}
-      <ContentSurface>
+      <ContentSurface className="polls-page__surface">
         <WidgetHelp>
           <p>Ask the family a question, give everyone one vote and see the shared totals.</p>
           <ol>
@@ -161,7 +162,7 @@ export default function PollsPage({ embedded = false }: { embedded?: boolean }) 
         <CollectionToolbar
           label="Refresh polls"
           busy={pending || loading}
-          refreshing={!loading && refreshing}
+          refreshing={manuallyRefreshing}
           feedback={feedback}
           onRefresh={refresh}
         >

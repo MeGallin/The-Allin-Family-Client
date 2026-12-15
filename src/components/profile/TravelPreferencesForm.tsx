@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
+import { useRef, useState, type FormEvent } from 'react'
 import { TrainFront, Check, Minus } from 'lucide-react'
 import { travelApi } from '../../services/travel-query'
 import { shoppingError } from '../../services/shopping-query'
@@ -6,34 +7,43 @@ import type { TravelPreferences } from '../../features/travel/types'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { Icon } from '../ui/Icon'
 import { LoadingState } from '../ui/LoadingState'
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { TravelLineSwatch } from '../family/travel/TravelLineLabel'
 import './TravelPreferencesForm.css'
 
 export function TravelPreferencesForm() {
   const query = travelApi.useGetTravelPreferencesQuery()
-  if (!query.data && query.isFetching) return <LoadingState label="Loading your TfL choices…" />
+  const intro = useRef<HTMLParagraphElement>(null)
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'preferences'>(
+    async () => {
+      await query.refetch()
+    },
+    query.isFetching,
+    intro,
+  )
+  const retrying = refreshingFrom !== null
+  if (!query.data && query.isFetching && !retrying) {
+    return <LoadingState label="Loading your TfL choices…" />
+  }
   return (
     <>
-      <p className="note">
+      <p className="note" ref={intro} tabIndex={-1}>
         Follow the TfL lines you use. Your choices follow your account on every device.
       </p>
       {query.data && <TravelEditor preferences={query.data} />}
-      {query.isFetching && <Spinner label="Refreshing your TfL choices" />}
-      {query.isError && (
-        <div role="alert">
-          <p className="error">
+      {(query.isError || retrying) && (
+        <div>
+          <p className="error" role="alert">
             {shoppingError(query.error)?.message ?? 'TfL choices are unavailable.'}
           </p>
           <button
             type="button"
             className="secondary"
-            disabled={query.isFetching}
-            onClick={() => {
-              void query.refetch()
-            }}
+            aria-disabled={query.isFetching || retrying}
+            aria-busy={retrying}
+            onClick={(event) => void refreshFrom('preferences', event.currentTarget)}
           >
-            Reload TfL choices
+            <BusyButtonContent busy={retrying}>Reload TfL choices</BusyButtonContent>
           </button>
         </div>
       )}
@@ -171,8 +181,9 @@ function TravelEditor({ preferences }: { preferences: TravelPreferences }) {
         aria-busy={mutation.isLoading}
         disabled={!dirty || mutation.isLoading || conflict}
       >
-        {mutation.isLoading && <Spinner size="xs" />}{' '}
-        {mutation.isLoading ? 'Saving…' : !dirty && feedback ? 'Choices saved' : 'Save TfL choices'}
+        <BusyButtonContent busy={mutation.isLoading} busyLabel="Saving…">
+          {!dirty && feedback ? 'Choices saved' : 'Save TfL choices'}
+        </BusyButtonContent>
       </button>
       <p className="note" role="status">
         {feedback}

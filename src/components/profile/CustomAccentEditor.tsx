@@ -26,7 +26,7 @@ export function CustomAccentEditor({ id, initialHex, savedChanged, onApply, onCa
   const input = useRef<HTMLInputElement>(null)
   const hex = normalizeHex(hexInput)
   const previewHex = hex ?? hsvToHex(hsv)
-  const [palette] = useState(readAccentPalette)
+  const [palette, setPalette] = useState(readAccentPalette)
   const tokens = customAccentTokens(previewHex, palette)
   const areaClass = useRuntimeStyles({
     '--picker-hue': String(hsv.h),
@@ -37,6 +37,10 @@ export function CustomAccentEditor({ id, initialHex, savedChanged, onApply, onCa
   const guard = useDraftGuard((hex ?? hexInput) !== initial)
   useEffect(() => {
     input.current?.focus()
+    const root = document.documentElement
+    const observer = new MutationObserver(() => setPalette(readAccentPalette(root)))
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
   }, [])
   function update(next: Hsv) {
     setHsv(next)
@@ -170,7 +174,7 @@ export function CustomAccentEditor({ id, initialHex, savedChanged, onApply, onCa
       <p className="note">
         Only this sample changes until you apply.
         {tokens['--color-accent'] !== previewHex
-          ? ' Your exact colour is kept; highlights are lightened for readability on navy.'
+          ? ' Your exact colour is kept; highlights are adjusted for readability in this theme.'
           : ''}
       </p>
       {savedChanged && (

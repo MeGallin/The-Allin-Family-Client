@@ -187,3 +187,69 @@
     transition: none !important;
   }
 }
+.current-clock--compact {
+  position: relative;
+}
+.current-clock--compact summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-min-height);
+  min-width: var(--control-min-height);
+  padding-inline: var(--space-1);
+  color: var(--color-text);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  list-style: none;
+}
+.current-clock--compact summary::-webkit-details-marker {
+  display: none;
+}
+.current-clock--compact summary:hover,
+.current-clock--compact[open] summary {
+  background: var(--color-accent-soft);
+}
+.current-clock--compact summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.current-clock--compact summary > .ui-icon {
+  flex-shrink: 0;
+  width: var(--text-sm);
+  height: var(--text-sm);
+}
+.current-clock--compact .current-clock__period[aria-hidden] {
+  display: none;
+}
+.current-clock--compact .current-clock__face {
+  width: var(--space-6);
+  height: var(--space-6);
+  flex-basis: var(--space-6);
+  padding: 0;
+  border: 0;
+}
+.current-clock__popover {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(10rem, 42vw);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.current-clock__popover .current-clock__format {
+  min-height: var(--control-min-height);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}

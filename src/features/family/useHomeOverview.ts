@@ -29,7 +29,7 @@ export type CalendarOverview = {
   visiblePlans: number
   upcomingPlans: number
   loading: boolean
-  refreshing?: boolean
+  hasSnapshot?: boolean
   error: boolean
 }
 function summaryStatus(hasData: boolean, error: boolean, online: boolean) {
@@ -75,7 +75,7 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
       ? '/my-space?view=family&widget=' + encodeURIComponent(dinnerWidgets[0].id)
       : '/my-space?view=library'
   const openJobs = (jobData?.jobs ?? []).filter((job) => job.scope === 'family' && !job.done)
-  const calendarReady = !calendar.loading && !calendar.error
+  const calendarReady = calendar.hasSnapshot ?? (!calendar.loading && !calendar.error)
   const whereSummary: HomeOverviewEntry[] = whereCollections.length
     ? [
         {
@@ -103,7 +103,6 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
       label: `Plans · next ${calendar.dayCount} days`,
       count: calendarReady ? calendar.visiblePlans : null,
       detail: calendarReady ? `${calendar.upcomingPlans} upcoming in calendar` : undefined,
-      refreshing: online && (calendar.refreshing || calendar.loading),
       status: summaryStatus(calendarReady, calendar.error, online),
     },
     {
@@ -122,7 +121,7 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
         : undefined,
       live: !!livePolls.open.length && !polls.error && online,
       deadline: !polls.error && online ? livePolls.nextClosing?.closesAt : undefined,
-      refreshing: online && polls.isFetching,
+      refreshing: online && !polls.data && polls.isFetching,
       status: summaryStatus(!!polls.data, !!polls.error, online),
     },
     {
@@ -137,7 +136,7 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
             ? 'Ready for the next shop'
             : 'All caught up'
         : undefined,
-      refreshing: online && shopping.isFetching,
+      refreshing: online && !shopping.data && shopping.isFetching,
       status: summaryStatus(!!shopping.data, !!shopping.error, online),
     },
     {
@@ -146,7 +145,7 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
       label: 'Published meals · last 7 days',
       count: widgetData ? diary.length : null,
       detail: widgetData ? `${eaten} eaten · ${upcomingMeals.length} upcoming` : undefined,
-      refreshing: online && widgets.isFetching,
+      refreshing: online && !widgetData && widgets.isFetching,
       status: summaryStatus(!!widgetData, !!widgets.error, online),
     },
     {
@@ -157,7 +156,7 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
       detail: jobData
         ? `${openJobs.filter((job) => job.targetDate === today).length} planned today`
         : undefined,
-      refreshing: online && jobs.isFetching,
+      refreshing: online && !jobData && jobs.isFetching,
       status: summaryStatus(!!jobData, !!jobs.error, online),
     },
     {
@@ -168,7 +167,7 @@ export function useHomeOverview(calendar: CalendarOverview): HomeOverviewEntry[]
       detail: memories.data
         ? `${memories.data.memories.filter((memory) => memory.photoKey).length} with photos`
         : undefined,
-      refreshing: online && memories.isFetching,
+      refreshing: online && !memories.data && memories.isFetching,
       status: summaryStatus(!!memories.data, !!memories.error, online),
     },
   ]

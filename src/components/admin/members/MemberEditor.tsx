@@ -1,6 +1,6 @@
 import { useDraftGuard } from '../../../features/drafts/DraftProtection'
 import { DraftConflict } from '../../ui/DraftConflict'
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { AdminMember, MemberDraft, MemberWrite } from '../../../features/members/types'
 import { MemberPasswordReset } from './MemberPasswordReset'
@@ -189,8 +189,9 @@ export function MemberEditor({
         )}
         <div className="actions">
           <button type="submit" disabled={busy || conflict} aria-busy={saving}>
-            {saving && <Spinner size="xs" />}{' '}
-            {saving ? 'Saving…' : member ? 'Save changes' : 'Create account'}
+            <BusyButtonContent busy={saving} busyLabel="Saving…">
+              {member ? 'Save changes' : 'Create account'}
+            </BusyButtonContent>
           </button>
           <button
             type="button"

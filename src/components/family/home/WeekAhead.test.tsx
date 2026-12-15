@@ -149,6 +149,9 @@ function poll(id: string, hours: number): FamilyPollRecord {
 function show(element: React.ReactNode) {
   return render(<MemoryRouter>{element}</MemoryRouter>)
 }
+function dayButtons(length: number) {
+  return within(screen.getByRole('list', { name: `Next ${length} days` })).getAllByRole('button')
+}
 function expectCalendarSummary(plans: number, upcoming: number) {
   const overview = screen.getByRole('navigation', { name: 'Family at a glance' })
   const link = within(overview).getByRole('link')
@@ -213,21 +216,24 @@ describe('Week Ahead dashboard', () => {
     state.events = [today, event('30', 'Yesterday', '2026-10-24T00:00:00Z')]
     show(<WeekPlanner />)
     expect(
-      screen.getByRole('button', { name: 'Andie at con. View plan. 1 plan for Sunday 25 October' })
-        .textContent,
-    ).toContain('Andie at con')
+      screen
+        .getByRole('button', { name: 'Sunday 25 October 2026, 1 plan' })
+        .getAttribute('aria-current'),
+    ).toBe('date')
+    const agenda = within(screen.getByRole('region', { name: 'Today' }))
+    const startedPlan = agenda.getByRole('link', { name: /Andie at con/ })
+    expect(within(startedPlan).getByText('12:00')).toBeTruthy()
+    expect(startedPlan.getAttribute('href')).toBe('/calendar?event=31&occurrence=2026-10-25')
     expectCalendarSummary(1, 0)
     expect(screen.getByText('A little breathing room.')).toBeTruthy()
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Andie at con. View plan. 1 plan for Sunday 25 October' }),
-    )
+    fireEvent.click(agenda.getByRole('button', { name: 'View 1 plan for Sunday 25 October' }))
     const dialog = screen.getByRole('dialog', { name: 'Plans for Sunday 25 October' })
     expect(within(dialog).getByText('After lunch')).toBeTruthy()
     expect(within(dialog).getByText('12:00')).toBeTruthy()
     expect(within(dialog).queryByText('Yesterday')).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
   })
-  it('places the food-warning badge inside today’s tile only, outside the day navigation link', () => {
+  it('places the food-warning badge in today’s separate agenda only', () => {
     state.food = {
       status: 'ready',
       updatedAt: new Date(state.now).toISOString(),
@@ -241,51 +247,67 @@ describe('Week Ahead dashboard', () => {
         },
       ],
     }
-    const view = show(<WeekPlanner />)
-    const badge = screen.getByRole('button', { name: /Latest food alerts/ })
-    expect(badge.closest('.week-planner__day')?.classList.contains('is-today')).toBe(true)
-    expect(badge.closest('.week-planner__day-main')).toBeNull()
+    show(<WeekPlanner />)
+    const today = screen.getByRole('region', { name: 'Today' })
+    const badge = within(today).getByRole('button', { name: /Latest food alerts/ })
+    expect(badge.closest('a')).toBeNull()
     expect(screen.getAllByRole('button', { name: /Latest food alerts/ })).toHaveLength(1)
-    expect(view.container.querySelectorAll('.week-planner__day')).toHaveLength(7)
+    expect(dayButtons(7)).toHaveLength(7)
+    fireEvent.click(screen.getByRole('button', { name: 'Friday 23 October 2026' }))
+    expect(screen.queryByRole('button', { name: /Latest food alerts/ })).toBeNull()
   })
-  it('marks weekends and shows months only at the start and month boundaries', () => {
-    const view = render(
+  it('marks weekends and represents October, November and December in the same date rail', () => {
+    render(
       <MemoryRouter initialEntries={['/?days=45']}>
         <WeekPlanner />
       </MemoryRouter>,
     )
-    const tiles = view.container.querySelectorAll('.week-planner__day')
-    expect(tiles).toHaveLength(45)
-    expect(tiles[0].classList.contains('is-weekend')).toBe(false)
-    expect(tiles[2].classList.contains('is-weekend')).toBe(true)
-    expect(tiles[3].classList.contains('is-weekend')).toBe(true)
-    expect(tiles[4].classList.contains('is-weekend')).toBe(false)
-    expect(
-      [...view.container.querySelectorAll('.week-planner__month')].map((node) => node.textContent),
-    ).toEqual(['Oct', 'Nov', 'Dec'])
-    expect(tiles[10].querySelector('.week-planner__day-label')?.textContent).toBe('SunNov')
-    expect(screen.getAllByText('Weekend')).toHaveLength(13)
+    const dates = dayButtons(45)
+    expect(dates).toHaveLength(45)
+    expect(dates.filter((date) => date.dataset.weekend === 'true')).toHaveLength(13)
+    expect(dates[0].dataset.weekend).toBeUndefined()
+    expect(dates[2].dataset.weekend).toBe('true')
+    expect(dates[3].dataset.weekend).toBe('true')
+    expect(dates[4].dataset.weekend).toBeUndefined()
+    expect(dates[9].getAttribute('aria-label')).toBe('Saturday 31 October 2026')
+    expect(dates[10].getAttribute('aria-label')).toBe('Sunday 1 November 2026')
+    expect(dates[10].textContent).toBe('Sun1Nov')
+    expect(dates[39].getAttribute('aria-label')).toBe('Monday 30 November 2026')
+    expect(dates[40].getAttribute('aria-label')).toBe('Tuesday 1 December 2026')
+    fireEvent.click(dates[40])
+    expect(screen.getByRole('region', { name: 'Tuesday 1 December' })).toBeTruthy()
   })
   it('changes to four days from today, then 360 days across the year boundary', async () => {
     show(<WeekPlanner />)
     const input = screen.getByLabelText(/day view — number of days/)
     fireEvent.change(input, { target: { value: '4' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply 4 days' })))
-    expect(
-      within(screen.getByRole('list', { name: 'Next 4 days' })).getAllByRole('link', {
-        name: /\. Add a plan\.$/,
-      }),
-    ).toHaveLength(4)
-    fireEvent.change(screen.getByLabelText(/day view — number of days/), {
-      target: { value: '360' },
-    })
+    const firstRange = dayButtons(4)
+    expect(firstRange).toHaveLength(4)
+    expect(firstRange[3].getAttribute('aria-label')).toBe('Sunday 25 October 2026')
+    fireEvent.change(input, { target: { value: '360' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Apply 360 days' })))
-    const links = within(screen.getByRole('list', { name: 'Next 360 days' })).getAllByRole('link', {
-      name: /\. Add a plan\.$/,
-    })
-    expect(links).toHaveLength(360)
-    expect(links[0].getAttribute('href')).toBe('/calendar?compose=event&date=2026-10-22')
-    expect(links[359].getAttribute('href')).toBe('/calendar?compose=event&date=2027-10-16')
+    const dates = dayButtons(360)
+    expect(dates).toHaveLength(360)
+    expect(dates[0].getAttribute('aria-label')).toBe('Thursday 22 October 2026')
+    expect(dates[359].getAttribute('aria-label')).toBe('Saturday 16 October 2027')
+    const newYear = screen.getByRole('button', { name: 'Friday 1 January 2027' })
+    fireEvent.click(newYear)
+    expect(
+      within(screen.getByRole('region', { name: 'Friday 1 January' }))
+        .getByRole('link', {
+          name: /\. Add a plan\.$/,
+        })
+        .getAttribute('href'),
+    ).toBe('/calendar?compose=event&date=2027-01-01')
+    fireEvent.click(dates[359])
+    expect(
+      within(screen.getByRole('region', { name: 'Saturday 16 October' }))
+        .getByRole('link', {
+          name: /\. Add a plan\.$/,
+        })
+        .getAttribute('href'),
+    ).toBe('/calendar?compose=event&date=2027-10-16')
     expect(screen.getByText(/22 Oct 2026.*16 Oct 2027/)).toBeTruthy()
   }, 15000)
   it('restores a URL range and safely falls back for an invalid range', () => {
@@ -294,22 +316,14 @@ describe('Week Ahead dashboard', () => {
         <WeekPlanner />
       </MemoryRouter>,
     )
-    expect(
-      within(screen.getByRole('list', { name: 'Next 30 days' })).getAllByRole('link', {
-        name: /\. Add a plan\.$/,
-      }),
-    ).toHaveLength(30)
+    expect(dayButtons(30)).toHaveLength(30)
     view.unmount()
     render(
       <MemoryRouter initialEntries={['/?days=361']}>
         <WeekPlanner />
       </MemoryRouter>,
     )
-    expect(
-      within(screen.getByRole('list', { name: 'Next 7 days' })).getAllByRole('link', {
-        name: /\. Add a plan\.$/,
-      }),
-    ).toHaveLength(7)
+    expect(dayButtons(7)).toHaveLength(7)
   })
   it('renders the matching bank holiday and opens weather details without navigating or adding events', () => {
     state.now = Date.parse('2026-12-24T12:00:00Z')
@@ -330,6 +344,10 @@ describe('Week Ahead dashboard', () => {
       },
     }
     show(<WeekPlanner />)
+    const christmas = screen.getByRole('button', { name: 'Friday 25 December 2026, Christmas Day' })
+    expect(christmas.dataset.holiday).toBe('true')
+    fireEvent.click(christmas)
+    expect(christmas.getAttribute('aria-pressed')).toBe('true')
     expect(
       screen
         .getByRole('link', { name: 'Friday 25 December, Christmas Day: no plans. Add a plan.' })
@@ -346,21 +364,40 @@ describe('Week Ahead dashboard', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
   })
-  it('shows seven local days, event titles without creator names, and extra-event counts', () => {
+  it('selects dates into a single agenda with all titles, an accessible count and plan details', () => {
     state.events = [event('1', 'Andie at con'), event('2', 'Family lunch')]
     show(<WeekPlanner />)
-    const days = screen.getByRole('list', { name: 'Next 7 days' })
-    expect(within(days).getAllByRole('link', { name: /\. Add a plan\.$/ })).toHaveLength(7)
-    const saturday = within(days).getByRole('link', {
-      name: 'Saturday 24 October: 2 plans. Add a plan.',
-    })
-    expect(saturday.getAttribute('href')).toBe('/calendar?compose=event&date=2026-10-24')
-    const planSummary = within(days).getByRole('button', {
-      name: 'Andie at con. View all. 2 plans for Saturday 24 October',
-    })
-    expect(planSummary.textContent).toContain('Andie at con')
-    expect(planSummary.textContent).toContain('2 plans · View all')
-    expect(planSummary.textContent).not.toContain('Dad')
+    expect(dayButtons(7)).toHaveLength(7)
+    expect(
+      within(screen.getByRole('region', { name: 'Today' })).queryByRole('link', {
+        name: /Andie at con/,
+      }),
+    ).toBeNull()
+    const today = screen.getByRole('button', { name: 'Thursday 22 October 2026' })
+    const saturday = screen.getByRole('button', { name: 'Saturday 24 October 2026, 2 plans' })
+    expect(today.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(saturday)
+    expect(today.getAttribute('aria-pressed')).toBe('false')
+    expect(saturday.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('region', { name: 'Today' })).toBeNull()
+    const agenda = within(screen.getByRole('region', { name: 'Saturday 24 October' }))
+    const firstPlan = agenda.getByRole('link', { name: /Andie at con/ })
+    const secondPlan = agenda.getByRole('link', { name: /Family lunch/ })
+    expect(within(firstPlan).getByText('All day')).toBeTruthy()
+    expect(within(secondPlan).getByText('All day')).toBeTruthy()
+    expect(firstPlan.getAttribute('href')).toBe('/calendar?event=1&occurrence=2026-10-24')
+    expect(secondPlan.getAttribute('href')).toBe('/calendar?event=2&occurrence=2026-10-24')
+    expect(agenda.queryByText('Dad', { exact: false })).toBeNull()
+    const view = agenda.getByRole('button', { name: 'View 2 plans for Saturday 24 October' })
+    expect(view.textContent).toContain('All plan details')
+    view.focus()
+    fireEvent.click(view)
+    const dialog = within(screen.getByRole('dialog', { name: 'Plans for Saturday 24 October' }))
+    expect(dialog.getByText('Andie at con')).toBeTruthy()
+    expect(dialog.getByText('Family lunch')).toBeTruthy()
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(view)
     expectCalendarSummary(2, 2)
   })
   it('projects annual dates and excludes the eighth day from this week', () => {
@@ -369,9 +406,14 @@ describe('Week Ahead dashboard', () => {
       event('2', 'Next week', '2026-10-29T00:00:00Z'),
     ]
     show(<WeekPlanner />)
-    expect(
-      screen.getByRole('link', { name: 'Saturday 24 October: 1 plan. Add a plan.' }),
-    ).toBeTruthy()
+    const saturday = screen.getByRole('button', { name: 'Saturday 24 October 2026, 1 plan' })
+    fireEvent.click(saturday)
+    const agenda = within(screen.getByRole('region', { name: 'Saturday 24 October' }))
+    expect(agenda.getByRole('link', { name: /Birthday/ }).getAttribute('href')).toBe(
+      '/calendar?event=1&occurrence=2026-10-24',
+    )
+    expect(agenda.queryByRole('link', { name: /Next week/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Thursday 29 October/ })).toBeNull()
     expectCalendarSummary(1, 2)
   })
   it('uses explicit loading/error states, supports retry and avoids misleading empty counts', () => {

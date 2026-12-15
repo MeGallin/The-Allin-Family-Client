@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { format } from 'date-fns'
 import { Link } from 'react-router'
 import { Modal } from '../../ui/Modal'
@@ -50,14 +50,17 @@ export function CalendarEventSelection({
       ) : unavailable ? (
         <>
           <p role="alert">Calendar details are unavailable. Try again to load this event.</p>
-          <button type="button" disabled={retryDisabled || refreshing} onClick={onRetry}>
-            {refreshing && <Spinner />}
-            Try again
+          <button
+            type="button"
+            disabled={retryDisabled || refreshing}
+            aria-busy={refreshing || undefined}
+            onClick={onRetry}
+          >
+            <BusyButtonContent busy={refreshing}>Try again</BusyButtonContent>
           </button>
         </>
       ) : (
         <>
-          {refreshing && <Spinner label="Refreshing the selected calendar event…" />}
           {reason && (
             <p className="note" role="status">
               {reason}

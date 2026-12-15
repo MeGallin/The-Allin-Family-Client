@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../../hooks/useManualRefresh'
 import { ReportingPeriodSelect } from '../../ui/ReportingPeriodSelect'
 import { chartDate, featureNames } from '../../../features/insights/chart-config'
 import { useId } from 'react'
@@ -7,6 +8,7 @@ import { membersApi } from '../../../services/members-query'
 import { shoppingError } from '../../../services/shopping-query'
 import { LoadingState } from '../../ui/LoadingState'
 import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { ActivityRow } from './ActivityRow'
 const activityDay = (value: string) =>
   new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeZone: 'Europe/London' }).format(
@@ -27,6 +29,11 @@ export default function AdminActivity() {
   const users = membersApi.useGetAdminMembersQuery(undefined)
   // currentData avoids briefly showing another filter/page's rows while a request loads.
   const data = query.currentData
+  const loading = !data && query.isFetching
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'refresh'>(async () => {
+    await query.refetch()
+  }, loading)
+  const refreshing = refreshingFrom !== null
   return (
     <section className="admin-activity content-surface" aria-labelledby={id + '-title'}>
       <header>
@@ -71,12 +78,12 @@ export default function AdminActivity() {
         </div>
         <div>
           <label htmlFor={id + '-actor'}>
-            Changed by {users.isFetching && <Spinner size="xs" />}
+            Changed by {!users.data && users.isFetching && <Spinner size="xs" />}
           </label>
           <select
             id={id + '-actor'}
             value={actor}
-            aria-busy={users.isFetching}
+            aria-busy={!users.data && users.isFetching}
             onChange={(e) => {
               setFilter('actor', e.target.value)
             }}
@@ -92,11 +99,11 @@ export default function AdminActivity() {
         <button
           type="button"
           className="secondary"
-          disabled={query.isFetching}
-          aria-busy={Boolean(data && query.isFetching)}
-          onClick={() => void query.refetch()}
+          disabled={loading || refreshing}
+          aria-busy={refreshing}
+          onClick={() => void refreshFrom('refresh')}
         >
-          {data && query.isFetching && <Spinner size="xs" />} Refresh activity
+          <BusyButtonContent busy={refreshing}>Refresh activity</BusyButtonContent>
         </button>
       </div>
       <p className="note">
@@ -112,11 +119,11 @@ export default function AdminActivity() {
         {before ? 'Showing older activity.' : 'Updates refresh automatically.'}
       </p>
       {query.error && (
-        <p className="error" role="alert">
+        <p className="feedback feedback--error" role="alert">
           {shoppingError(query.error)?.message ?? 'Unable to load activity.'}
         </p>
       )}
-      {!data && query.isFetching ? (
+      {loading ? (
         <LoadingState label="Loading family activity…" />
       ) : data?.entries.length ? (
         <ol className="admin-activity__list">
@@ -141,7 +148,7 @@ export default function AdminActivity() {
           <button
             type="button"
             className="secondary"
-            disabled={query.isFetching}
+            disabled={loading || refreshing}
             onClick={() => setBefore('')}
           >
             Latest activity
@@ -151,7 +158,7 @@ export default function AdminActivity() {
           <button
             type="button"
             className="secondary"
-            disabled={query.isFetching}
+            disabled={loading || refreshing}
             onClick={() => setBefore(data.nextCursor!)}
           >
             Older activity

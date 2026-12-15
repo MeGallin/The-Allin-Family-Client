@@ -383,6 +383,16 @@ export function WidgetLibrary({
         {resultStatus}
       </p>
       {loading && <Spinner label="Checking saved widget installations…" />}
+      {builtins.length > 0 && (
+        <StoreSection title="Installed for the family" note="Ready to open">
+          <div className="app-rows">{builtins.map(row)}</div>
+        </StoreSection>
+      )}
+      {available.length > 0 && (
+        <StoreSection title="Personal and family apps" note="Install or open">
+          <div className="app-rows">{available.map(row)}</div>
+        </StoreSection>
+      )}
       {category === 'all' && !query.trim() && (
         <HorizontalScroll className="store-features" label="Featured widgets">
           <div className="feature-shelf">
@@ -441,16 +451,6 @@ export function WidgetLibrary({
             </article>
           </div>
         </HorizontalScroll>
-      )}
-      {builtins.length > 0 && (
-        <StoreSection title="Installed for the family" note="Ready to open">
-          <div className="app-rows">{builtins.map(row)}</div>
-        </StoreSection>
-      )}
-      {available.length > 0 && (
-        <StoreSection title="Personal and family apps" note="Install or open">
-          <div className="app-rows">{available.map(row)}</div>
-        </StoreSection>
       )}
       {proposed.length > 0 && (
         <StoreSection title="Coming later" note="Proposed ideas">

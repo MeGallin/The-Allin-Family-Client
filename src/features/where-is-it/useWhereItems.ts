@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store-hooks'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
 import { useOnline } from '../../hooks/useOnline'
@@ -21,6 +22,15 @@ export function useWhereItems() {
   const [, mutation] = whereApi.useChangeWhereItemMutation({ fixedCacheKey: 'where-write' })
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
   const data = query.currentData?.ownerId === ownerId ? query.currentData : undefined
+  const manual = useManualRefresh(async () => {
+    if (ownerId)
+      await dispatch(
+        whereApi.endpoints.getWhereItems.initiate(ownerId, {
+          subscribe: false,
+          forceRefetch: true,
+        }),
+      )
+  }, false)
   return {
     items: data?.items ?? [],
     refreshing: query.isFetching,
@@ -31,15 +41,8 @@ export function useWhereItems() {
     failure,
     error: !online ? 'You’re offline. Reconnect before saving.' : (failure?.message ?? ''),
     clearError: mutation.reset,
-    refresh: () => {
-      if (ownerId)
-        void dispatch(
-          whereApi.endpoints.getWhereItems.initiate(ownerId, {
-            subscribe: false,
-            forceRefetch: true,
-          }),
-        )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => void manual.refreshFrom('refresh'),
     save: (write: WhereWrite) => dispatch(executeWhereWrite(write)),
     lastFailure: () =>
       shoppingError(

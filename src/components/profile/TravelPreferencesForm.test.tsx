@@ -8,15 +8,15 @@ const state = vi.hoisted(() => ({
     version: 0,
     availableLines: [{ id: 'central', name: 'Central', group: 'Tube' }],
   },
+  query: { hasData: true, isFetching: false, isError: false, refetch: vi.fn() },
   mutation: { isLoading: false, error: undefined, reset: vi.fn() },
   save: vi.fn(),
 }))
 vi.mock('../../services/travel-query', () => ({
   travelApi: {
     useGetTravelPreferencesQuery: () => ({
-      data: state.preferences,
-      isLoading: false,
-      isError: false,
+      ...state.query,
+      data: state.query.hasData ? state.preferences : undefined,
     }),
     useSaveTravelPreferencesMutation: () => [state.save, state.mutation],
   },
@@ -34,6 +34,7 @@ beforeEach(() => {
     version: 0,
     availableLines: [{ id: 'central', name: 'Central', group: 'Tube' }],
   }
+  state.query = { hasData: true, isFetching: false, isError: false, refetch: vi.fn() }
   state.mutation.isLoading = false
   state.save.mockReset()
 })
@@ -88,4 +89,38 @@ it('ends the busy state after saving and clearly distinguishes saved and editabl
   const editable = screen.getByRole('button', { name: 'Save TfL choices' }) as HTMLButtonElement
   expect(editable.disabled).toBe(false)
   expect(editable.getAttribute('aria-busy')).toBe('false')
+})
+
+it('retains the TfL retry control and restores focus after recovery', async () => {
+  state.query.hasData = false
+  state.query.isError = true
+  let finish!: () => void
+  state.query.refetch.mockReturnValue(
+    new Promise<void>((resolve) => {
+      finish = resolve
+    }),
+  )
+  const view = render(<TravelPreferencesForm />)
+  const retry = screen.getByRole('button', { name: 'Reload TfL choices' })
+  retry.focus()
+  fireEvent.click(retry)
+
+  state.query.isError = false
+  state.query.isFetching = true
+  view.rerender(<TravelPreferencesForm />)
+  expect(screen.getByRole('button', { name: 'Reload TfL choices' })).toBe(retry)
+  expect(retry.getAttribute('aria-busy')).toBe('true')
+  expect(document.activeElement).toBe(retry)
+  fireEvent.click(retry)
+  expect(state.query.refetch).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    state.query.hasData = true
+    state.query.isFetching = false
+    view.rerender(<TravelPreferencesForm />)
+    finish()
+  })
+  expect(screen.queryByRole('button', { name: 'Reload TfL choices' })).toBeNull()
+  expect(screen.getByRole('checkbox', { name: 'Central' })).toBeTruthy()
+  expect(document.activeElement).toBe(screen.getByText(/Follow the TfL lines you use/))
 })

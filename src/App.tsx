@@ -4,7 +4,8 @@ import type { FamilySession } from './types/auth'
 import { messageFor } from './lib/errors'
 import { LoginForm } from './components/auth/LoginForm'
 import { LoadingState } from './components/ui/LoadingState'
-import { Spinner } from './components/ui/Spinner'
+import { RecoveryCard } from './components/ui/RecoveryCard'
+import { BusyButtonContent } from './components/ui/BusyButtonContent'
 import { FamilyBrand } from './components/brand/FamilyBrand'
 import { FamilyFooter } from './components/brand/FamilyFooter'
 import './App.css'
@@ -26,6 +27,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [changingPassword, setChangingPassword] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+  const [sessionExpired, setSessionExpired] = useState(false)
   const [reload, setReload] = useState(0)
 
   useEffect(() => {
@@ -50,6 +52,7 @@ export default function App() {
     (value: FamilySession) => {
       dispatch(userReceived(value.user))
       setChangingPassword(false)
+      setSessionExpired(false)
       setError('')
     },
     [dispatch],
@@ -57,6 +60,7 @@ export default function App() {
 
   const handleSessionExpired = useCallback(() => {
     clearPrivateState(dispatch)
+    setSessionExpired(true)
     setReload((value) => value + 1)
   }, [dispatch])
 
@@ -67,6 +71,7 @@ export default function App() {
       await signOut()
       clearPrivateState(dispatch)
       setChangingPassword(false)
+      setSessionExpired(false)
       setReload((value) => value + 1)
     } catch (failure) {
       setError(messageFor(failure))
@@ -105,8 +110,8 @@ export default function App() {
   }
 
   return (
-    <main className="app-shell">
-      {(loading || user || error) && (
+    <main className={loading ? 'app-shell' : 'app-shell app-shell--auth'}>
+      {loading && (
         <>
           <h1 className="app-title" aria-label="The Allin Family">
             <FamilyBrand size="large" />
@@ -118,16 +123,23 @@ export default function App() {
       {loading ? (
         <LoadingState label="Checking your session…" />
       ) : error && !user ? (
-        <section className="surface-card app-error-card">
+        <RecoveryCard title="We couldn’t check your session">
           <p className="error" role="alert">
             {error}
           </p>
           <button type="button" onClick={() => setReload((value) => value + 1)}>
             Try again
           </button>
-        </section>
+        </RecoveryCard>
       ) : !user ? (
-        <LoginForm onSession={acceptSession} />
+        <>
+          {sessionExpired && (
+            <p className="feedback app-session-notice" role="status">
+              Your session ended. Sign in to continue.
+            </p>
+          )}
+          <LoginForm onSession={acceptSession} />
+        </>
       ) : (
         <>
           <div className="account-bar">
@@ -141,7 +153,9 @@ export default function App() {
               disabled={loggingOut}
               aria-busy={loggingOut}
             >
-              {loggingOut && <Spinner size="xs" />} {loggingOut ? 'Signing out…' : 'Sign out'}
+              <BusyButtonContent busy={loggingOut} busyLabel="Signing out…">
+                Sign out
+              </BusyButtonContent>
             </button>
           </div>
           {error && (

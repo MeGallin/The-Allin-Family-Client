@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { useDraftProtection } from '../../features/drafts/DraftProtection'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -9,7 +10,7 @@ import { membersUiReset } from '../../features/members/members-ui-slice'
 import { useAdminFilters } from '../../features/admin/useAdminFilters'
 import type { MemberResponse, MemberWrite } from '../../features/members/types'
 import { LoadingState } from '../ui/LoadingState'
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { FriendlyTime } from '../ui/FriendlyTime'
 import { MemberEditor } from './members/MemberEditor'
 import { MemberCredential } from './members/MemberCredential'
@@ -27,6 +28,11 @@ export default function AdminMembers() {
     pollingInterval: busy ? 0 : 30000,
     skipPollingIfUnfocused: true,
   })
+  const loading = !query.data && query.isFetching
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'retry'>(async () => {
+    await query.refetch()
+  }, busy || loading)
+  const retrying = refreshingFrom !== null
   const [selection, setSelection] = useState<number | 'new' | null>(null)
   // Only mounted component state holds a one-time temporary password.
   const credentialId = useRef(0)
@@ -61,9 +67,7 @@ export default function AdminMembers() {
     <section className="admin-members content-surface" aria-labelledby="admin-members-heading">
       <header className="admin-members__header">
         <div>
-          <h2 id="admin-members-heading">
-            Family members {query.data && query.isFetching && <Spinner size="xs" />}
-          </h2>
+          <h2 id="admin-members-heading">Family members</h2>
           <p className="note">
             Manage accounts, nicknames and sign-in support. Every change is recorded in activity.
           </p>
@@ -101,23 +105,24 @@ export default function AdminMembers() {
       )}
       {query.error && (
         <div>
-          <p className="error" role="alert">
+          <p className="feedback feedback--error" role="alert">
             {shoppingError(query.error)?.message ?? 'Unable to load family accounts.'}
           </p>
           <button
             type="button"
             className="secondary"
-            disabled={busy || query.isFetching}
-            onClick={() => void query.refetch()}
+            disabled={busy || loading || retrying}
+            aria-busy={retrying}
+            onClick={() => void refreshFrom('retry')}
           >
-            Try again
+            <BusyButtonContent busy={retrying}>Try again</BusyButtonContent>
           </button>
         </div>
       )}
-      {!query.data && query.isFetching ? (
+      {loading ? (
         <LoadingState label="Loading family accounts…" />
       ) : (
-        <ul className="admin-members__grid" aria-busy={query.isFetching}>
+        <ul className="admin-members__grid">
           {query.data?.members.map((item) => (
             <li className="admin-members__card" key={item.id}>
               <div>

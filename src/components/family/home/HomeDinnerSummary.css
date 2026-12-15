@@ -12,7 +12,17 @@
   padding: var(--space-4);
   overflow-wrap: anywhere;
 }
-.home-meal-card__heading h3 {
+.home-meal-card__title {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.home-meal-card__title > small {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--line-compact);
+}
+.home-meal-card__title h3 {
   margin: 0;
   color: var(--color-text);
   font-family: var(--font-display);
@@ -223,5 +233,35 @@
   .home-dinner__action > span {
     display: block;
     font-size: var(--text-xs);
+  }
+}
+.home-activity .home-meal-card {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+.home-activity .home-meal-card__heading {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  padding: var(--space-3) 0 0;
+}
+.home-activity .home-meal-card__summary {
+  grid-column: 2;
+}
+.home-activity .home-meal-card__totals,
+.home-activity .home-meal-card__next {
+  border-top: 0;
+  padding-top: 0;
+}
+.home-activity .home-meal-index > summary {
+  border-top: 0;
+  padding-inline: 0;
+}
+@container family-content (max-width: 11rem) {
+  .home-meal-week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .home-activity .home-meal-card__summary {
+    grid-column: 1 / -1;
   }
 }

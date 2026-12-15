@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { Link } from 'react-router'
 import { Images } from 'lucide-react'
 import { useMemories } from '../../../features/memories/useMemories'
@@ -12,7 +12,7 @@ import { LoadingState } from '../../ui/LoadingState'
 import './MemoryPreview.css'
 
 export function MemoryPreview() {
-  const { memories, loading, refreshing, error, refresh } = useMemories()
+  const { memories, loading, manuallyRefreshing, error, refresh } = useMemories()
   const recent = recentMemories(memories)
   return (
     <Panel
@@ -25,13 +25,18 @@ export function MemoryPreview() {
           <p className="error" role="alert">
             {error}
           </p>
-          <button type="button" className="secondary" disabled={refreshing} onClick={refresh}>
-            {!loading && refreshing && <Spinner />}
-            Try again
+          <button
+            type="button"
+            className="secondary"
+            disabled={manuallyRefreshing}
+            aria-busy={manuallyRefreshing || undefined}
+            onClick={refresh}
+          >
+            <BusyButtonContent busy={manuallyRefreshing}>Try again</BusyButtonContent>
           </button>
         </div>
       )}
-      {!loading && refreshing && !error && <Spinner label="Refreshing family memories…" />}
+
       {loading ? (
         <LoadingState label="Loading family memories…" />
       ) : recent.length ? (

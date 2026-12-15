@@ -59,7 +59,7 @@
     transform var(--control-transition),
     box-shadow var(--control-transition);
 }
-/* A separate ring leaves a navy gap around the colour, like a mounted paint sample. */
+/* A separate ring frames the selected colour. */
 .accent-picker__swatch::before {
   content: '';
   position: absolute;

@@ -1,13 +1,17 @@
 .family-navigation {
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
 }
 .family-navigation__link {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  justify-content: center;
+  gap: var(--space-2);
   min-height: var(--control-min-height);
-  padding: var(--space-3);
+  min-width: var(--control-min-height);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   color: var(--color-text-muted);
   text-decoration: none;
@@ -26,57 +30,37 @@
 }
 .family-navigation__link.is-active {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-accent-highlight);
+}
+.family-navigation--compact .family-navigation__link {
+  padding-inline: var(--space-2);
 }
 .family-navigation--mobile {
   position: fixed;
   z-index: 30;
   inset: auto 0 0;
+  display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(max-content, 1fr);
   overflow-x: auto;
   gap: 0;
   padding: var(--space-2) var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
-  background: var(--color-surface-muted);
+  background: var(--color-surface);
 }
 .family-navigation--mobile .family-navigation__link {
   flex-direction: column;
-  justify-content: center;
   gap: var(--space-1);
-  padding: var(--space-2) 0;
+  padding: var(--space-2) var(--space-1);
   font-size: var(--text-nav-label);
 }
 .family-navigation--mobile .family-navigation__link > span {
-  max-width: 100%;
-  box-sizing: border-box;
-  padding-inline: 0;
   white-space: nowrap;
-  overflow-wrap: normal;
   text-align: center;
   line-height: 1.25;
 }
 @media (min-width: 64rem) {
-  .family-navigation:not(.family-navigation--mobile) .family-navigation__link > span {
-    overflow: hidden;
-    overflow-wrap: normal;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .family-navigation--compact .family-navigation__link {
-    justify-content: center;
-    gap: 0;
-  }
-  .family-navigation--compact .family-navigation__link > span {
-    width: 0;
-    visibility: hidden;
-  }
   .family-navigation--mobile {
     display: none;
-  }
-}
-@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
-  .family-navigation:not(.family-navigation--compact) .family-navigation__link > span {
-    transition: visibility 0s linear var(--motion-medium);
   }
 }

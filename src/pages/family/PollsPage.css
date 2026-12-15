@@ -1,3 +1,8 @@
+.polls-page__surface {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
 .polls-page__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--collection-column-min)), 1fr));

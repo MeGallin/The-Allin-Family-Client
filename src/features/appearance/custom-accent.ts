@@ -25,29 +25,40 @@ export function contrastRatio(a: string, b: string): number {
   return (values[1] + 0.05) / (values[0] + 0.05)
 }
 
-/** Keep the chosen HEX intact; lift only theme roles that need contrast on navy. */
+/** Keep the saved HEX intact while adapting foreground and solid action roles to the surface. */
 export function customAccentTokens(input: string, palette: AccentPalette): Record<string, string> {
   const hex = normalizeHex(input)
   if (!hex) return {}
+
   const soft = mix(hex, palette.surface, 0.88)
-  let accent = hex
-  // Raised is Nimbus's lightest base surface; soft can be slightly lighter for white inputs.
-  // Small sRGB steps are deterministic and retain the original hue direction.
-  for (let step = 0; step <= 100; step++) {
-    accent = mix(hex, '#FFFFFF', step / 100)
-    if (
-      [soft, palette.raised, palette.actionInk].every(
-        (surface) => contrastRatio(accent, surface) >= 4.5,
-      )
-    )
-      break
-  }
+  const surfaces = [soft, palette.surface, palette.raised, ...(palette.extraSurfaces ?? [])]
+  const direction =
+    contrastRatio('#FFFFFF', palette.surface) > contrastRatio('#000000', palette.surface)
+      ? '#FFFFFF'
+      : '#000000'
+  const accent = tuneContrast(hex, direction, [...surfaces, palette.actionInk], 4.5)
+  const highlight = mix(accent, direction, 0.22)
+  const action = tuneContrast(hex, direction, [palette.actionInk], 4.5)
+  const readableAction = tuneContrast(action, direction, surfaces, 3)
+
   return {
     '--color-accent': accent,
-    '--color-accent-highlight': mix(accent, '#FFFFFF', 0.22),
+    '--color-accent-highlight': highlight,
     '--color-accent-soft': soft,
+    '--color-action': readableAction,
+    '--color-action-hover': mix(readableAction, direction, 0.16),
     '--color-text-on-action': palette.actionInk,
   }
+}
+
+/** Small sRGB steps keep the input hue while approaching an accessible endpoint. */
+function tuneContrast(hex: string, direction: string, backgrounds: string[], minimum: number) {
+  for (let step = 0; step < 100; step++) {
+    const candidate = mix(hex, direction, step / 100)
+    if (backgrounds.every((background) => contrastRatio(candidate, background) >= minimum))
+      return candidate
+  }
+  return direction
 }
 
 export type Hsv = { h: number; s: number; v: number }

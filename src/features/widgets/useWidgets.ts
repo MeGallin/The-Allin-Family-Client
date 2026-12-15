@@ -1,3 +1,5 @@
+import type { RefObject } from 'react'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useOnline } from '../../hooks/useOnline'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store-hooks'
@@ -13,7 +15,7 @@ import type {
   MealType,
   WidgetDraft,
 } from './types'
-export function useWidgets() {
+export function useWidgets(refreshFallback?: RefObject<HTMLButtonElement | null>) {
   const dispatch = useAppDispatch(),
     store = useAppStore()
   const online = useOnline()
@@ -29,10 +31,25 @@ export function useWidgets() {
     mealRemoval = useRemovals('widgetMeals')
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
   const data = query.data?.ownerId === ownerId ? query.data : undefined
+  const manual = useManualRefresh(
+    async () => {
+      mutation.reset()
+      if (ownerId)
+        await dispatch(
+          widgetsApi.endpoints.getWidgets.initiate(ownerId, {
+            subscribe: false,
+            forceRefetch: true,
+          }),
+        )
+    },
+    false,
+    refreshFallback,
+  )
   return {
     ownerId,
     widgets: data?.widgets ?? [],
     refreshing: query.isFetching,
+    hasSnapshot: !!data,
     pending: ui.busy,
     offline: !online,
     feedback: ui.feedback,
@@ -42,16 +59,9 @@ export function useWidgets() {
       ? 'You’re offline. Saved choices stay visible; reconnect before saving or spinning.'
       : (failure?.message ?? ''),
     clearError: mutation.reset,
-    refresh: () => {
-      mutation.reset()
-      if (ownerId)
-        void dispatch(
-          widgetsApi.endpoints.getWidgets.initiate(ownerId, {
-            subscribe: false,
-            forceRefetch: true,
-          }),
-        )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => manual.refreshFrom('refresh'),
+    refreshFromButton: (trigger: HTMLButtonElement) => manual.refreshFrom('refresh', trigger),
     add: (draft: WidgetDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
       dispatch(executeWidgetWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),
     edit: (widget: FamilyWidget, draft: WidgetDraft) =>

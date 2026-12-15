@@ -5,6 +5,7 @@
   padding-block: var(--space-5);
   color: var(--color-text-muted);
   max-width: 48ch;
+  overflow-wrap: anywhere;
 }
 .empty-state > .ui-icon {
   color: var(--color-accent);

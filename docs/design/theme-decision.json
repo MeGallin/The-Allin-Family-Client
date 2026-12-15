@@ -8,12 +8,12 @@
     {
       "sourceId": "personal",
       "snapshotHash": "cbdf3b42d2312e1546254a91bdc01c01bb360dd922a72ec0d4fe4b39d70a6183",
-      "reason": "Retain the explicitly approved Nimbus adaptation for a familiar household dashboard and shared native controls."
+      "reason": "Reuse the approved Nimbus interaction and component foundation for the household dashboard; the explicitly approved Hearth Slate Blue-Grey palette changes its visual expression."
     },
     {
       "sourceId": "open-design",
       "snapshotHash": "5568a91185520b24446dc32ed9e53b596264708127268d76e9dfb88eb7430ae7",
-      "reason": "Considered Open Design operational dashboard references, preserving approved Nimbus because replacement would change established palette, typography and composition."
+      "reason": "Warm Editorial supports the approved Hearth serif titles and calm layout. Household controls, density, colours and responsive behaviour come from Nimbus and the approved product direction."
     }
   ],
   "designPath": "DESIGN.md",
@@ -61,7 +61,10 @@
     "primaryTasks": [
       "Scan calendar and household summaries",
       "Use installed personal or family widgets",
-      "Navigate and manage preferences"
+      "Navigate and manage preferences",
+      "Maintain daily records and use family workspaces",
+      "Manage accounts and inspect administration activity",
+      "Recover from missing routes, request failures and session expiry"
     ],
     "density": "Moderate operational density with compact summaries and disclosure for detail",
     "accessibility": [
@@ -73,15 +76,15 @@
   "shortlist": [
     {
       "themeId": "nimbus",
-      "reason": "Explicitly approved product identity, compatible source dark preview and native token system"
+      "reason": "Approved app foundation with reusable controls, personal accents and operational density"
     },
     {
-      "sourceThemeId": "dashboard",
+      "sourceThemeId": "warm-editorial",
       "sourceId": "open-design",
-      "reason": "Operational density reference considered, but conflicting source light/dark signals and established brand preservation favour Nimbus"
+      "reason": "Editorial serif, spacing and restrained surface depth support approved Hearth without introducing a second runtime theme system"
     }
   ],
-  "rationale": "Reuse the existing approved Nimbus product adaptation and correct concrete quality defects within its current reusable components and semantic tokens.",
+  "rationale": "Implement the explicitly approved Hearth Slate Blue-Grey direction as the next expression of the existing Nimbus adaptation, with one system of components and semantic roles across light and dark.",
   "evidence": [
     {
       "kind": "documented",
@@ -99,13 +102,26 @@
       "kind": "adapted",
       "scope": "project",
       "path": "DESIGN.md",
-      "note": "Existing Allin dark navy surfaces, personal accents, reusable controls, family identity and responsive constraints recorded with explicit evidence limits"
+      "note": "Approved Slate Blue-Grey product direction, retained Nimbus behaviour, Warm Editorial influences, light/dark palette and local prototype provenance"
+    },
+    {
+      "kind": "documented",
+      "scope": "open-design",
+      "path": "library/design-systems/warm-editorial/DESIGN.md",
+      "note": "Editorial serif hierarchy and surface restraint inform the approved direction"
+    },
+    {
+      "kind": "documented",
+      "scope": "open-design",
+      "path": "library/design-systems/warm-editorial/tokens.css",
+      "note": "Reference for Georgia serif display type and separated sans body, adapted to existing app geometry"
     }
   ],
   "adaptations": [
-    "Retain approved dark navy and personal accent roles",
-    "Use existing self-hosted Inter and CSS token scale",
-    "Preserve calligraphic brand, mascot, widget artwork and established dashboard hierarchy"
+    "Use the approved slate-blue canvas and panels in light and dark with per-mode semantic contrast and personal accents",
+    "Use Georgia for display titles, self-hosted Inter for body and controls, the existing responsive scale and semantic CSS roles",
+    "Preserve calligraphic brand, mascot, widget artwork and established dashboard hierarchy",
+    "Extend the approved composition to existing daily tasks, widget tools, account, operations and recovery without replacing their workflows"
   ],
   "components": [
     "Reuse FamilyLayout and FamilyFooter",
@@ -115,16 +131,18 @@
   "layouts": [
     "Mobile-first populated layouts with existing gutters",
     "Approved available desktop width and collapsed navigation",
-    "Named calendar horizontal region without page overflow"
+    "Named calendar and data horizontal regions without page overflow",
+    "Wrapping operations navigation and responsive stack for forms, filters and summary cards"
   ],
   "states": [
     "Visible keyboard focus and selected state",
     "Distinct loading empty failed and stale states",
     "Draft-preserving validation and recovery",
-    "Reachable dismissal and focus restoration"
+    "Reachable dismissal and focus restoration",
+    "Profile Light/Dark choices persist per account in the browser, with sign-in mode, cross-tab updates and in-session recovery"
   ],
   "acceptance": [
-    "Preserve approved visual hierarchy and adjacent behaviour during repairs",
+    "Compare the local app in both Hearth Slate Blue-Grey modes across shell, authentication, Home, Notes, daily family tasks, all widget workspaces, Profile, Administration and global recovery",
     "Verify affected desktop narrow short and enlarged-text views",
     "Independent source review and rendered checks required on final candidate",
     "No first-party inline presentation and no API changes in this pass"

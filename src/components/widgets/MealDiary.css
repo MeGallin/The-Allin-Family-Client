@@ -119,7 +119,16 @@
 .meal-diary--board {
   min-width: 0;
   max-width: 100%;
-  padding-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.meal-diary--board > summary {
+  font: 400 var(--text-xl) / var(--line-compact) var(--font-display);
+}
+.meal-diary--board summary small {
+  font-family: var(--font-body);
 }
 .meal-diary--board > .horizontal-scroll {
   margin-top: var(--space-4);
@@ -147,7 +156,7 @@
 }
 .meal-diary--board ol > .is-today {
   background: var(--color-accent-soft);
-  border-top-color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 .meal-diary--board time > span {
   font-size: var(--text-caption);
@@ -156,7 +165,8 @@
   color: var(--color-text);
   font-size: var(--text-2xl);
   line-height: 1;
-  font-weight: var(--weight-display);
+  font-family: var(--font-display);
+  font-weight: 400;
   letter-spacing: -0.04em;
 }
 .meal-diary--board a {

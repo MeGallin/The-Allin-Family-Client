@@ -1,0 +1,33 @@
+.recovery-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  max-width: var(--content-width);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+.recovery-card.content-surface {
+  padding-inline: min(var(--panel-padding), 5vw);
+}
+.recovery-card__icon {
+  display: grid;
+  place-items: center;
+  width: var(--control-min-height);
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+.recovery-card :is(h1, p) {
+  margin: 0;
+}
+.recovery-card h1 {
+  font-size: min(var(--text-page-title), 15vw);
+}
+.recovery-card .actions {
+  width: 100%;
+  margin-block-start: var(--space-2);
+}

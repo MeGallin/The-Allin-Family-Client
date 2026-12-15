@@ -1,7 +1,7 @@
 .published-dinner {
   display: grid;
   gap: var(--space-4);
-  background: var(--color-surface-muted);
+  background: var(--color-surface);
 }
 .published-dinner > header {
   display: flex;
@@ -13,7 +13,7 @@
   color: var(--color-accent-highlight);
 }
 .published-dinner h2 {
-  font-size: var(--text-xl);
+  font: 400 var(--text-xl) / var(--line-compact) var(--font-display);
 }
 .published-dinner__status {
   margin-left: auto;
@@ -24,7 +24,7 @@
   color: var(--color-text-muted);
 }
 .published-dinner__headline h3 {
-  font-size: var(--text-2xl);
+  font: 400 var(--text-2xl) / var(--line-compact) var(--font-display);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
   margin-bottom: var(--space-2);

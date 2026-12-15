@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 
 /** Cached summaries can remain visible when a background refresh fails. */
 export function HomeDataError({
@@ -10,10 +10,10 @@ export function HomeDataError({
   retry: () => void
   busy?: boolean
 }) {
-  if (!error) return null
+  if (!error && !busy) return null
   return (
     <div className="home-data-error" role="alert">
-      <p>{error}</p>
+      {error && <p>{error}</p>}
       <button
         type="button"
         className="secondary"
@@ -21,7 +21,7 @@ export function HomeDataError({
         disabled={busy}
         aria-busy={busy || undefined}
       >
-        {busy && <Spinner size="xs" />} Try again
+        <BusyButtonContent busy={busy}>Try again</BusyButtonContent>
       </button>
     </div>
   )

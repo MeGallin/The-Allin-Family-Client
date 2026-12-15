@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { RemovalDelayHint } from '../../removals/RemovalDelayHint'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
@@ -137,7 +137,7 @@ export default function EventComposer({
     }
   }
   return (
-    <Modal title={original ? 'Edit family event' : 'Make a plan'} onClose={close} busy={pending}>
+    <Modal title={original ? 'Edit family event' : 'Add event'} onClose={close} busy={pending}>
       <p className="note">
         Saved for everyone in the family. Times are shown in your time zone: {localZone()}.
       </p>
@@ -290,14 +290,9 @@ export default function EventComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || loading || stale || !draft.title.trim()}>
-            {pending && <Spinner />}
-            {pending
-              ? 'Saving…'
-              : recovery.uncertain
-                ? 'Retry this save'
-                : original
-                  ? 'Save changes'
-                  : 'Add event'}
+            <BusyButtonContent busy={pending} busyLabel="Saving…">
+              {recovery.uncertain ? 'Retry this save' : original ? 'Save changes' : 'Add event'}
+            </BusyButtonContent>
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel

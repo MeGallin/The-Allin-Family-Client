@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useLiveQueryOptions } from '../../hooks/useLiveQueryOptions'
 import { useOnline } from '../../hooks/useOnline'
@@ -23,6 +24,13 @@ export function usePersonalNotes() {
   const [, mutation] = notesApi.useChangeNoteMutation({ fixedCacheKey: 'private-note-write' })
   const failure = shoppingError(mutation.error) ?? shoppingError(query.error)
   const data = query.data?.ownerId === ownerId ? query.data : undefined
+  const manual = useManualRefresh(async () => {
+    if (!ownerId || !online || query.isFetching || ui.busy) return
+    mutation.reset()
+    await dispatch(
+      notesApi.endpoints.getNotes.initiate(ownerId, { subscribe: false, forceRefetch: true }),
+    )
+  }, query.isFetching)
   return {
     notes: data?.notes ?? [],
     activity: data?.activity ?? [],
@@ -35,13 +43,8 @@ export function usePersonalNotes() {
     failure,
     error: failure?.message ?? '',
     clearError: mutation.reset,
-    refresh: () => {
-      if (!ownerId || !online || query.isFetching || ui.busy) return
-      mutation.reset()
-      void dispatch(
-        notesApi.endpoints.getNotes.initiate(ownerId, { subscribe: false, forceRefetch: true }),
-      )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => void manual.refreshFrom('refresh'),
     add: (draft: NoteDraft, requestKey: string, onFailure?: WriteFailureHandler) =>
       dispatch(executeNoteWrite({ action: 'add', body: { ...draft, requestKey } }, onFailure)),
     edit: (note: PersonalNote, draft: NoteDraft) =>

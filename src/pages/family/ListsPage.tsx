@@ -1,4 +1,4 @@
-import { Spinner } from '../../components/ui/Spinner'
+import { BusyButtonContent } from '../../components/ui/BusyButtonContent'
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
@@ -22,7 +22,7 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
     add,
     pending,
     loading,
-    refreshing,
+    manuallyRefreshing,
     error,
     refresh,
     feedback,
@@ -68,28 +68,17 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
   return (
     <div className="page-stack page-enter lists-page">
       {!embedded && (
-        <PageHeader title="Little things, sorted." description="One list. Everyone’s essentials." />
+        <PageHeader title="Shopping list" description="One shared list for the whole family." />
       )}
       <div className="content-layout">
         <div className="content-layout__main">
-          <ShoppingControls
-            query={query}
-            sort={sort}
-            filter={filter}
-            onQuery={setQuery}
-            onSort={setSort}
-            onFilter={setFilter}
-            onReset={reset}
-            count={visible.length}
-            total={shopping.length}
-          />
           <Panel
-            title="Shopping list"
+            title="Family shopping"
             action={
               <RefreshButton
                 label="Refresh list"
-                disabled={pending || loading || refreshing}
-                busy={!loading && refreshing && !error}
+                disabled={pending || loading || manuallyRefreshing}
+                busy={manuallyRefreshing && !error}
                 onClick={refresh}
               />
             }
@@ -150,11 +139,11 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
                 <button
                   type="button"
                   className="button-link"
-                  disabled={refreshing}
+                  disabled={manuallyRefreshing}
+                  aria-busy={manuallyRefreshing || undefined}
                   onClick={refresh}
                 >
-                  {!loading && refreshing && <Spinner />}
-                  Try again
+                  <BusyButtonContent busy={manuallyRefreshing}>Try again</BusyButtonContent>
                 </button>
               </p>
             )}
@@ -171,9 +160,14 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="e.g. Milk"
                 />
-                <button type="submit" disabled={pending || loading || !title.trim()}>
-                  {adding ? <Spinner /> : <Icon icon={Plus} />}
-                  {adding ? 'Saving…' : 'Add item'}
+                <button
+                  type="submit"
+                  disabled={pending || loading || !title.trim()}
+                  aria-busy={adding || undefined}
+                >
+                  <BusyButtonContent busy={adding} busyLabel="Saving…" icon={<Icon icon={Plus} />}>
+                    Add item
+                  </BusyButtonContent>
                 </button>
               </div>
               <ImportanceOption
@@ -182,6 +176,17 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
                 onChange={setImportant}
               />
             </form>
+            <ShoppingControls
+              query={query}
+              sort={sort}
+              filter={filter}
+              onQuery={setQuery}
+              onSort={setSort}
+              onFilter={setFilter}
+              onReset={reset}
+              count={visible.length}
+              total={shopping.length}
+            />
             <ShoppingList
               viewKey={query + ':' + sort + ':' + filter}
               removable
@@ -195,7 +200,7 @@ export default function ListsPage({ embedded = false }: { embedded?: boolean }) 
           </Panel>
         </div>
         <aside className="content-layout__aside" aria-label="Shopping history">
-          <Panel title="List history">
+          <Panel title="List history" className="lists-page__history">
             <ShoppingActivity />
           </Panel>
         </aside>

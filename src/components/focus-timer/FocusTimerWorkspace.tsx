@@ -1,5 +1,4 @@
 import { ActionIndicator } from '../ui/ActionIndicator'
-import { Spinner } from '../ui/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, LockKeyhole, Coffee, RefreshCw } from 'lucide-react'
 import { useFocusTimer } from '../../features/focus-timer/useFocusTimer'
@@ -22,8 +21,12 @@ import { FocusHourglass } from './FocusHourglass'
 import './FocusTimer.css'
 export default function FocusTimerWorkspace({ onInstall }: { onInstall: () => void }) {
   const timer = useFocusTimer()
+  const manual = useManualRefresh(async () => {
+    await timer.refresh()
+  }, timer.pending || timer.offline)
+  const retrying = manual.refreshingFrom === 'retry'
   if (!timer.data)
-    return timer.loading ? (
+    return timer.loading && !retrying ? (
       <LoadingState label="Opening your personal timer…" />
     ) : (
       <ContentSurface>
@@ -33,11 +36,12 @@ export default function FocusTimerWorkspace({ onInstall }: { onInstall: () => vo
         </p>
         <button
           type="button"
-          onClick={timer.refresh}
-          disabled={timer.offline || timer.refreshing}
-          aria-busy={timer.refreshing || undefined}
+          onClick={() => void manual.refreshFrom('retry')}
+          disabled={timer.pending || timer.offline}
+          aria-disabled={retrying || undefined}
+          aria-busy={retrying || undefined}
         >
-          <ActionIndicator busy={timer.refreshing} icon={RefreshCw} />
+          <ActionIndicator busy={retrying} icon={RefreshCw} />
           Try again
         </button>
       </ContentSurface>
@@ -225,11 +229,19 @@ function FocusDesk({
   return (
     <ContentSurface className="focus-timer">
       <header className="ft-heading">
-        {timer.refreshing && !refreshingFrom && <Spinner label="Refreshing the timer…" />}
         <div>
-          <h2>Focus Timer</h2>
-          <p>A little time for one thing.</p>
+          <h2>Focus session</h2>
         </div>
+        {timer.refreshing && !refreshingFrom && (
+          <span
+            className="sr-only"
+            role="status"
+            aria-live="off"
+            aria-label="Refreshing the timer…"
+          >
+            Refreshing the timer…
+          </span>
+        )}
       </header>
       <WidgetHelp>
         <p>

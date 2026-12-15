@@ -3,7 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#070d18" />
+    <meta name="theme-color" content="#202b35" />
+    <script>
+      // Apply the anonymous visual hint before the app or its styles can paint.
+      ;(() => {
+        let mode = window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        try {
+          const stored = localStorage.getItem('allin-family:theme:v1:browser')
+          if (stored === 'light' || stored === 'dark') mode = stored
+          else if (localStorage.getItem('allin-family:accent:v1:browser') !== null) mode = 'dark'
+        } catch {
+          // Device preference remains usable when storage is blocked.
+        }
+        document.documentElement.dataset.theme = mode
+        document.querySelector('meta[name="theme-color"]').content =
+          mode === 'light' ? '#e7edf3' : '#202b35'
+      })()
+    </script>
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>The Allin Family</title>

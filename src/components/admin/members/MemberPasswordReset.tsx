@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { AdminMember } from '../../../features/members/types'
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import './MemberPasswordReset.css'
 export function MemberPasswordReset({
   member,
@@ -43,8 +43,9 @@ export function MemberPasswordReset({
                   aria-busy={resetting}
                   onClick={() => void onReset()}
                 >
-                  {resetting && <Spinner size="xs" />}{' '}
-                  {resetting ? 'Resetting…' : 'Confirm password reset'}
+                  <BusyButtonContent busy={resetting} busyLabel="Resetting…">
+                    Confirm password reset
+                  </BusyButtonContent>
                 </button>
                 <button
                   type="button"

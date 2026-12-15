@@ -53,7 +53,7 @@ export default function WhereIsItWorkspace({
   const disabled = api.pending || api.offline || !!installationRemoval
   return (
     <ContentSurface className="where-index">
-      <div className="where-heading">
+      <header className="where-heading">
         <div>
           <h2>Find an item</h2>
           <p className="note">Search by its name, location or note.</p>
@@ -62,14 +62,14 @@ export default function WhereIsItWorkspace({
           <RefreshButton
             label="Refresh items"
             disabled={api.pending || api.loading}
-            busy={!api.loading && api.refreshing}
+            busy={api.manuallyRefreshing}
             onClick={api.refresh}
           />
           <button type="button" disabled={disabled || !api.known} onClick={() => setEditing('new')}>
             Add item <Icon icon={Plus} />
           </button>
         </div>
-      </div>
+      </header>
       <WidgetHelp>
         <p>Keep an index of where things belong, so you can find them again.</p>
         <ol>
@@ -146,7 +146,7 @@ export default function WhereIsItWorkspace({
       ) : (
         api.known && (
           <>
-            <p className="note" role="status">
+            <p className="note where-result-count" role="status">
               {results.length} {results.length === 1 ? 'item' : 'items'}
               {query || location ? ' found' : ' saved'}
             </p>

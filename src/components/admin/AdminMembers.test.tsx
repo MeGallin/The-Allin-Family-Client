@@ -158,8 +158,12 @@ describe('one-time credentials remain until explicit acknowledgement', () => {
       temporaryPassword: 'other-synthetic-only',
     }
     fireEvent.click(screen.getByRole('button', { name: 'Add family member' }))
-    fireEvent.submit(screen.getByRole('button', { name: 'Create account' }).closest('form')!)
-    await screen.findByRole('heading', { name: 'Sign-in details for Other fixture' })
+    await act(async () => {
+      fireEvent.submit(screen.getByRole('button', { name: 'Create account' }).closest('form')!)
+    })
+    expect(screen.getByRole('heading', { name: 'Sign-in details for Other fixture' })).toBe(
+      document.activeElement,
+    )
     fixture.result = { member, self: dad, temporaryPassword: 'replacement-synthetic-only' }
     fireEvent.click(screen.getByRole('button', { name: 'Edit account for Fixture' }))
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }))

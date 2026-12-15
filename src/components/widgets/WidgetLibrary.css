@@ -1,10 +1,10 @@
 .widget-store .category-chips {
   display: flex;
   gap: 0.4rem;
-  overflow: auto;
   max-width: 100%;
   padding: 3px;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  overflow: visible;
 }
 .widget-store .feature-choices {
   position: relative;
@@ -17,11 +17,11 @@
 .widget-store .feature-choices button {
   font-size: var(--text-xs);
 }
-.widget-store .category-chips::-webkit-scrollbar {
-  display: none;
+.widget-store .feature-choices button:focus-visible {
+  outline-color: var(--color-text-on-dark);
 }
 .widget-store .category-chips button {
-  min-height: 2.6rem;
+  min-height: var(--control-min-height);
   padding: 0.45rem 0.9rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
@@ -42,7 +42,7 @@
   gap: 0.5rem;
   max-width: 24rem;
   width: 100%;
-  min-height: 2.8rem;
+  min-height: var(--control-min-height);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface-muted);
@@ -125,18 +125,13 @@
   color: var(--color-text-muted);
   margin: 0;
 }
-.widget-store .app-rows {
-  display: grid;
-  gap: 0;
-}
-.widget-store .app-row:last-child {
-  border-bottom: 0;
-}
 .widget-store .app-name {
-  font-size: var(--text-sm);
   font-weight: 650;
   line-height: 1.3;
   display: block;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
 }
 .widget-store .app-subtitle {
   font-size: var(--text-caption);
@@ -202,7 +197,7 @@
 .widget-store .detail-facts span {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .widget-store .detail-facts strong {
   display: block;
@@ -259,7 +254,6 @@
 }
 .widget-store .store-feature:hover {
   background: #183f52;
-  color: var(--color-text);
 }
 .widget-store .store-feature--everyday:hover {
   background: #293958;
@@ -285,14 +279,6 @@
     flex-basis: 67%;
     min-height: 18rem;
   }
-  .widget-store .app-row {
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
-  }
-  .widget-store .app-row > .app-icon {
-    width: 4.5rem;
-    height: 4.5rem;
-    border-radius: 1.1rem;
-  }
   .widget-store .preview-cover {
     flex-basis: 46%;
   }
@@ -308,10 +294,6 @@
   }
   .widget-store .store-feature strong {
     font-size: 1.9rem;
-  }
-  .widget-store .app-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 2rem;
   }
   .widget-store .store-section-head h2 {
     font-size: var(--text-xl);
@@ -340,9 +322,6 @@
   }
   .widget-store .store-search {
     width: 18rem;
-  }
-  .widget-store .app-name {
-    font-size: var(--text-sm);
   }
 }
 .widget-store .app-icon-button {
@@ -379,17 +358,10 @@
   max-width: 100%;
 }
 @media (max-width: 26rem) {
-  .widget-store .app-row {
-    grid-template-columns: 4rem minmax(0, 1fr) max-content;
-    gap: 0.55rem;
-  }
   .widget-store .app-row .pill-action {
     min-width: 3.8rem;
     padding: 0.35rem 0.6rem;
     font-size: var(--text-caption);
-  }
-  .widget-store .app-name {
-    font-size: var(--text-xs);
   }
   .widget-store .app-subtitle {
     font-size: var(--text-caption);
@@ -423,6 +395,10 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   margin-bottom: var(--space-5);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
 }
 .widget-store .store-section {
   margin-top: var(--space-6);
@@ -431,18 +407,10 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
   margin: 0 0 0.75rem;
   margin-bottom: var(--space-3);
-}
-.widget-store .app-row {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) auto;
-  align-items: center;
-  border-bottom: 1px solid var(--color-border);
-  width: 100%;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
 }
 .widget-store .pill-action {
   min-width: 4.1rem;
@@ -508,7 +476,7 @@
   border: 1px solid var(--color-border-strong);
   text-align: left;
   background: #123449;
-  color: var(--color-text);
+  color: var(--color-text-on-dark);
   box-shadow: none;
   scroll-snap-align: start;
   display: flex;
@@ -554,12 +522,14 @@
   line-height: 1.15;
 }
 .widget-store .detail-facts {
-  display: flex;
-  overflow: auto;
-  border-block: 1px solid var(--color-border);
-  gap: var(--space-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
   margin: var(--space-5) 0;
-  padding: var(--space-3) 0;
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
 }
 .widget-store .store-installations {
   margin-block: var(--space-5);
@@ -622,10 +592,6 @@
   .widget-store .detail-identity h3 {
     font-size: var(--text-xl);
   }
-  .widget-store .app-row {
-    grid-template-columns: 4rem minmax(0, 1fr) max-content;
-    gap: var(--space-2);
-  }
   .widget-store .pill-action {
     min-width: 3.8rem;
     padding: var(--space-1) var(--space-2);
@@ -660,4 +626,47 @@
   .widget-store .store-feature:not(.store-feature--everyday) .feature-caption {
     max-width: 14ch;
   }
+}
+
+/* The catalogue leads with available actions and keeps the illustrated features below it. */
+
+.widget-store .store-section-head h2,
+.widget-store .detail-identity h3,
+.widget-store .store-feature strong {
+  font-family: var(--font-display);
+}
+
+.widget-store .app-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+}
+
+.widget-store .app-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.widget-store .app-row .pill-action {
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.widget-store .store-features {
+  margin-top: var(--space-5);
+}
+
+.widget-store .icon-cover .app-name {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
 }

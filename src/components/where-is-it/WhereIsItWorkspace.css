@@ -9,25 +9,31 @@
   align-items: center;
 }
 .where-heading h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   margin: 0;
 }
 .where-heading .actions {
   display: flex;
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin: 0;
 }
 .where-heading .actions > button {
   width: auto;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
 }
 .where-heading p {
   margin-block: 0.5rem 0;
 }
 .where-controls {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
 }
 .where-search {
   display: flex;
@@ -54,6 +60,10 @@
   min-width: 0;
   text-overflow: ellipsis;
 }
+.where-result-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .where-list {
   list-style: none;
   padding: 0;
@@ -64,16 +74,18 @@
   border-bottom: 1px solid var(--color-border);
 }
 .where-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-3);
   width: 100%;
   background: transparent;
   color: var(--color-text);
   border: 0;
   border-radius: 0;
   text-align: left;
-  padding: 1rem 0.5rem;
+  padding: var(--space-3) var(--space-1);
+  box-shadow: none;
 }
 .where-row:hover:not(:disabled) {
   background: var(--color-surface-raised);
@@ -91,8 +103,9 @@
   height: 2.5rem;
   flex-shrink: 0;
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
-  color: var(--color-accent);
+  border-radius: var(--radius-control);
+  color: var(--color-link);
+  background: var(--color-accent-soft);
 }
 .where-row__location {
   color: var(--color-text-muted);
@@ -186,7 +199,7 @@
   border-left: 3px solid var(--color-accent);
   padding-left: 1rem;
 }
-@media (min-width: 40rem) {
+@container family-content (min-width: 40rem) {
   .where-controls {
     grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem);
     align-items: end;

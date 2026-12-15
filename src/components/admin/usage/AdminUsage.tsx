@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../../hooks/useManualRefresh'
 import { ReportingPeriodSelect } from '../../ui/ReportingPeriodSelect'
 import { useId } from 'react'
 import { useAdminFilters } from '../../../features/admin/useAdminFilters'
@@ -6,7 +7,7 @@ import { shoppingError } from '../../../services/shopping-query'
 import { usageDuration } from '../../../features/usage/usage-format'
 import { FriendlyTime } from '../../ui/FriendlyTime'
 import { LoadingState } from '../../ui/LoadingState'
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { UsageSessionRow } from './UsageSessionRow'
 import './AdminUsage.css'
 
@@ -24,6 +25,11 @@ export default function AdminUsage() {
     },
   )
   const data = query.currentData
+  const loading = !data && query.isFetching
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'refresh'>(async () => {
+    await query.refetch()
+  }, loading)
+  const refreshing = refreshingFrom !== null
   const people = data?.people.filter((person) => !user || String(person.id) === user) ?? []
   const used = people.filter((person) => person.usedInPeriod).length
   const logins = people.reduce((total, person) => total + person.logins, 0)
@@ -64,11 +70,11 @@ export default function AdminUsage() {
         <button
           type="button"
           className="secondary"
-          disabled={query.isFetching}
-          aria-busy={Boolean(data && query.isFetching)}
-          onClick={() => void query.refetch()}
+          disabled={loading || refreshing}
+          aria-busy={refreshing}
+          onClick={() => void refreshFrom('refresh')}
         >
-          {data && query.isFetching && <Spinner size="xs" />} Refresh usage
+          <BusyButtonContent busy={refreshing}>Refresh usage</BusyButtonContent>
         </button>
       </div>
       <details className="data-method">
@@ -84,11 +90,11 @@ export default function AdminUsage() {
         </p>
       </details>
       {query.error && (
-        <p className="error" role="alert">
+        <p className="feedback feedback--error" role="alert">
           {shoppingError(query.error)?.message ?? 'Unable to load usage.'}
         </p>
       )}
-      {!data && query.isFetching ? (
+      {loading ? (
         <LoadingState label="Loading platform usage…" />
       ) : (
         data && (
@@ -167,7 +173,7 @@ export default function AdminUsage() {
                 <button
                   type="button"
                   className="secondary"
-                  disabled={query.isFetching}
+                  disabled={loading || refreshing}
                   onClick={() => setBefore('')}
                 >
                   Latest sessions
@@ -177,7 +183,7 @@ export default function AdminUsage() {
                 <button
                   type="button"
                   className="secondary"
-                  disabled={query.isFetching}
+                  disabled={loading || refreshing}
                   onClick={() => setBefore(data.nextCursor!)}
                 >
                   Older sessions

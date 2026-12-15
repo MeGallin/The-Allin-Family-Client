@@ -1,25 +1,110 @@
-.personal-notes-page {
-  max-width: var(--dashboard-width);
+.personal-notes-page__layout {
+  display: grid;
+  align-items: start;
+  gap: var(--space-4);
+}
+.personal-notes-page__master,
+.personal-notes-page__detail,
+.personal-notes-page__history {
+  min-width: 0;
+}
+.personal-notes-page__section-title,
+.note-card h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
 }
 .personal-notes-page__privacy {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  color: var(--color-accent);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
   margin: 0;
 }
 .personal-notes-page__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--note-card-min-width)), 1fr));
-  align-items: start;
-  gap: var(--space-7) var(--space-6);
-  padding: var(--space-3) var(--space-2) var(--space-5);
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.personal-notes-page__row,
+.personal-notes-page__row:hover:not(:disabled) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: 100%;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.personal-notes-page__row:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+}
+.personal-notes-page__row[aria-current='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-highlight);
+}
+.personal-notes-page__paper-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--note-paper), var(--color-note-ink) 55%);
+  border-radius: var(--radius-pill);
+  background: var(--note-paper);
+}
+.personal-notes-page__back {
+  justify-self: start;
 }
 
-@container family-content (max-width: 24rem) {
-  .personal-notes-page__list {
-    padding-inline: 0;
+@container family-content (max-width: 12rem) {
+  .personal-notes-page__master.content-surface,
+  .personal-notes-page__detail.content-surface,
+  .personal-notes-page__history > .content-surface,
+  .personal-notes-page__detail .note-card__reading {
+    padding-inline: var(--panel-padding);
+  }
+  .personal-notes-page__master .collection-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .personal-notes-page__privacy > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .personal-notes-page__row,
+  .personal-notes-page__row:hover:not(:disabled) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: min(var(--space-2), 2vw);
+    padding-inline: min(var(--space-2), 2vw);
+  }
+  .personal-notes-page__row > .ui-icon {
+    display: none;
+  }
+  .personal-notes-page__back {
+    max-width: 100%;
+    padding-inline: min(var(--space-3), 3vw);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 48rem) {
+  .personal-notes-page__layout:has(.personal-notes-page__detail) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  }
+  .personal-notes-page__history {
+    grid-column: 1;
+  }
+  .personal-notes-page__back {
+    display: none;
   }
 }

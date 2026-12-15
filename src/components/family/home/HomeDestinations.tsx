@@ -5,18 +5,17 @@ import { recentMemories } from '../../../features/family/home-view'
 import { memoryPhotoSources } from '../../../services/memories-api'
 import { FamilyImage } from '../memories/FamilyImage'
 import { FriendlyTime } from '../../ui/FriendlyTime'
-import { Spinner } from '../../ui/Spinner'
 import { Icon } from '../../ui/Icon'
 import { HomeDataError } from './HomeDataError'
 import './HomeDestinations.css'
 
 export function HomeDestinations({ name }: { name: string }) {
-  const { memories, loading, refreshing, error, refresh } = useMemories()
+  const { memories, loading, manuallyRefreshing, error, refresh } = useMemories()
   const memory = recentMemories(memories)[0]
   return (
     <>
       <div className="home-index-item">
-        <HomeDataError error={error} retry={refresh} busy={refreshing} />
+        <HomeDataError error={error} retry={refresh} busy={manuallyRefreshing} />
         <Link
           className="home-index-row"
           to={memory ? '/memories#memory-' + memory.id : '/memories'}
@@ -46,12 +45,7 @@ export function HomeDestinations({ name }: { name: string }) {
             )}
           </span>
           <span className="home-index-row__action">
-            View{' '}
-            {refreshing ? (
-              <Spinner size="md" label="Checking memories" />
-            ) : (
-              <Icon icon={ArrowUpRight} />
-            )}
+            View <Icon icon={ArrowUpRight} />
           </span>
         </Link>
       </div>

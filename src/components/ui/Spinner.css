@@ -1,3 +1,12 @@
+.loading-indicator-delay {
+  visibility: hidden;
+  animation: loading-indicator-reveal 0s linear 300ms forwards;
+}
+@keyframes loading-indicator-reveal {
+  to {
+    visibility: visible;
+  }
+}
 .spinner {
   --spinner-size: var(--space-4);
   display: inline-flex;

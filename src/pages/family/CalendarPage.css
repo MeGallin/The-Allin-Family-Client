@@ -1,13 +1,44 @@
+.calendar-page .content-layout__main {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.calendar-page .tabs__panel:not([hidden]) {
+  display: grid;
+  gap: var(--space-4);
+  padding-block-start: var(--space-3);
+}
+
+.calendar-page__agenda .panel__header h2,
+.calendar-page__history .panel__header h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  color: var(--color-text);
+}
+
+.calendar-page__agenda .event-list--blocks {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.calendar-page__agenda .event-list__date strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .calendar-page__feedback {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 .calendar-page__status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
 .calendar-page__status p {
+  flex: 1 1 10rem;
   margin: 0;
+  overflow-wrap: anywhere;
 }

@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
@@ -12,26 +13,29 @@ export function useMemories() {
   const query = memoriesApi.endpoints.getMemories.useQueryState(undefined)
   const ui = useAppSelector((state) => state.memoriesUi)
   const failure = ui.error ?? shoppingError(query.error)
+  const manual = useManualRefresh(async () => {
+    dispatch(memoryErrorCleared())
+    await dispatch(
+      memoriesApi.endpoints.getMemories.initiate(undefined, {
+        subscribe: false,
+        forceRefetch: true,
+      }),
+    )
+  }, false)
   return {
     memories: query.data?.memories ?? [],
     activity: query.data?.activity ?? [],
-    loading: !query.data && (query.isLoading || query.isUninitialized),
+    loading: !query.data && (query.isFetching || query.isUninitialized),
     refreshing: query.isFetching,
+    hasSnapshot: !!query.data,
     readError: shoppingError(query.error)?.message ?? '',
     pending: ui.busy,
     feedback: ui.feedback,
     failure,
     error: failure?.message ?? '',
     clearError: () => dispatch(memoryErrorCleared()),
-    refresh: () => {
-      dispatch(memoryErrorCleared())
-      void dispatch(
-        memoriesApi.endpoints.getMemories.initiate(undefined, {
-          subscribe: false,
-          forceRefetch: true,
-        }),
-      )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => void manual.refreshFrom('refresh'),
     add: (draft: MemoryDraft, requestKey: string, photo?: File, onFailure?: WriteFailureHandler) =>
       dispatch(executeMemoryWrite('add', { ...draft, requestKey }, photo, onFailure)),
     edit: (memory: FamilyMemory, draft: MemoryDraft, photo?: File) =>

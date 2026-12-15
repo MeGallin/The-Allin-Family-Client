@@ -12,7 +12,8 @@
   flex-wrap: wrap;
 }
 .dw-heading h2 {
-  margin: var(--space-2) 0;
+  font-family: var(--font-display);
+  margin: 0 0 var(--space-1);
 }
 .dw-heading p {
   margin: 0;
@@ -26,12 +27,16 @@
   min-width: 0;
   display: grid;
   justify-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 .dw-meta {
-  width: 100%;
+  width: min(100%, 31rem);
+  padding: var(--space-2) var(--space-3);
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-control);
   flex-wrap: wrap;
   gap: var(--space-2);
   font-size: var(--text-sm);
@@ -42,7 +47,7 @@
   display: grid;
   gap: var(--space-2);
   padding: 0;
-  margin: var(--space-3) 0 0;
+  margin: 0;
   list-style: none;
 }
 .dw-row {
@@ -163,8 +168,13 @@
 .dw-rail section {
   display: grid;
   gap: var(--space-3);
-  padding-block: var(--space-4);
-  border-top: 1px solid var(--color-border);
+  padding: var(--space-3);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+.dw-rail h3 {
+  font-family: var(--font-display);
 }
 .dw-rail h3,
 .dw-rail p {
@@ -218,11 +228,21 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-surface-raised);
-  border-radius: var(--radius-control);
+  align-items: center;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
 }
-@media (min-width: 900px) {
+
+.dw-results-list time {
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-word-results > button {
+  justify-self: start;
+}
+
+@container family-content (min-width: 52rem) {
   .dw-layout {
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
     gap: var(--space-7);

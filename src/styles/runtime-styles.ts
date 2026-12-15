@@ -10,6 +10,8 @@ const properties = [
   '--color-accent',
   '--color-accent-highlight',
   '--color-accent-soft',
+  '--color-action',
+  '--color-action-hover',
   '--color-text-on-action',
   '--picker-hue',
   '--picker-x',

@@ -10,7 +10,7 @@ export function Spinner({
 }) {
   return (
     <span
-      className={'spinner spinner--' + size}
+      className={'loading-indicator-delay spinner spinner--' + size}
       role={label ? 'status' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

@@ -1,4 +1,4 @@
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { mealDateRange, mealToday } from '../../features/widgets/meal-calendar'
 import { useSearchParams } from 'react-router'
 import { useRef, useState, type FormEvent } from 'react'
@@ -22,7 +22,9 @@ export default function PublishDinner({
   onClose: () => void
 }) {
   const [, setSearch] = useSearchParams()
-  const { publish, pending, refreshing, offline, error, clearError, refresh } = useWidgets()
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const { publish, pending, manuallyRefreshing, offline, error, clearError, refreshFromButton } =
+    useWidgets(cancelRef)
   const now = useNow()
   const dateRange = mealDateRange(now)
   const [originalDate] = useState(() => mealToday(now))
@@ -173,15 +175,16 @@ export default function PublishDinner({
             {error}
           </p>
         )}
-        {error && (
+        {(error || manuallyRefreshing) && (
           <button
             type="button"
             className="text-button"
-            disabled={pending || refreshing}
-            onClick={refresh}
+            disabled={pending}
+            aria-disabled={manuallyRefreshing || undefined}
+            aria-busy={manuallyRefreshing || undefined}
+            onClick={(event) => void refreshFromButton(event.currentTarget)}
           >
-            {refreshing && <Spinner />}
-            Check saved changes
+            <BusyButtonContent busy={manuallyRefreshing}>Check saved changes</BusyButtonContent>
           </button>
         )}
         <div className="actions">
@@ -191,12 +194,13 @@ export default function PublishDinner({
               pending || offline || stale || !available || alreadyPublished || !!latest?.eatenAt
             }
           >
-            <Icon icon={Send} />
-            {pending && <Spinner />}
-            {pending ? 'Publishing…' : latest ? 'Replace family suggestion' : 'Publish to family'}
+            <BusyButtonContent busy={pending} busyLabel="Publishing…" icon={<Icon icon={Send} />}>
+              {latest ? 'Replace family suggestion' : 'Publish to family'}
+            </BusyButtonContent>
           </button>
           <button
             type="button"
+            ref={cancelRef}
             className="secondary"
             disabled={pending}
             onClick={() => guard.close(onClose)}

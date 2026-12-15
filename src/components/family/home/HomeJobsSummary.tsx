@@ -8,7 +8,7 @@ import { useOnline } from '../../../hooks/useOnline'
 import { useNow } from '../../../hooks/useNow'
 import { mealToday, shiftMealDay, formatMealDate } from '../../../features/widgets/meal-calendar'
 import { builtinWidgetPath } from '../../../features/widgets/builtin-widgets'
-import { Spinner } from '../../ui/Spinner'
+import { useManualRefresh } from '../../../hooks/useManualRefresh'
 import { Icon } from '../../ui/Icon'
 import { WidgetAppIcon } from '../../widgets/WidgetStoreArt'
 import { HomeDataError } from './HomeDataError'
@@ -20,6 +20,12 @@ export function HomeJobsSummary() {
   const live = useLiveQueryOptions('/household-jobs', busy)
   const online = useOnline()
   const query = jobsApi.useGetJobsQuery(owner ?? 0, { ...live, skip: !owner || live.skip })
+  const manual = useManualRefresh(
+    async () => {
+      await query.refetch()
+    },
+    query.isUninitialized || busy || !online,
+  )
   const now = useNow()
   const snapshot = query.currentData?.ownerId === owner ? query.currentData : undefined
   const loading = online && !snapshot && !query.isError
@@ -55,7 +61,7 @@ export function HomeJobsSummary() {
     <section
       aria-label="Household jobs summary"
       className="home-index-item"
-      aria-busy={query.isFetching || loading}
+      aria-busy={loading || undefined}
     >
       {!online ? (
         <div className="home-data-error" role="alert">
@@ -64,10 +70,8 @@ export function HomeJobsSummary() {
       ) : (
         <HomeDataError
           error={error}
-          busy={query.isFetching}
-          retry={() => {
-            if (!query.isUninitialized) void query.refetch()
-          }}
+          busy={manual.refreshingFrom === 'retry'}
+          retry={() => void manual.refreshFrom('retry')}
         />
       )}
       <Link to={builtinWidgetPath('jobs')} className="home-index-row">
@@ -77,7 +81,7 @@ export function HomeJobsSummary() {
           <small>Shared care for home</small>
         </span>
         <span className="home-index-row__status">
-          {loading || error ? (
+          {loading || (error && !snapshot) ? (
             <strong>{loading ? 'Loading family jobs…' : 'Jobs summary unavailable'}</strong>
           ) : (
             <>
@@ -111,12 +115,7 @@ export function HomeJobsSummary() {
           )}
         </span>
         <span className="home-index-row__action">
-          Open{' '}
-          {query.isFetching ? (
-            <Spinner size="md" label="Checking household jobs" />
-          ) : (
-            <Icon icon={ArrowUpRight} />
-          )}
+          Open <Icon icon={ArrowUpRight} />
         </span>
       </Link>
     </section>

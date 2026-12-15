@@ -1,4 +1,4 @@
-import { addDays, format, startOfDay } from 'date-fns'
+import { addDays, format, isWeekend, startOfDay } from 'date-fns'
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react'
 import { ArrowUpRight, CalendarDays, Cake, Minus, Plus } from 'lucide-react'
@@ -9,6 +9,7 @@ import { EventCountdown } from '../calendar/EventCountdown'
 import { Icon } from '../../ui/Icon'
 import { Panel } from '../../ui/Panel'
 import { Spinner } from '../../ui/Spinner'
+import { LoadingState } from '../../ui/LoadingState'
 import { HomeDataError } from './HomeDataError'
 import { useWeekContext } from '../../../features/week-context/useWeekContext'
 import { DayWeather } from './DayWeather'
@@ -49,6 +50,7 @@ export function WeekPlanner({
     Number.isInteger(requestedDays) && requestedDays >= 4 && requestedDays <= 360
       ? requestedDays
       : 7
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [rangeDraft, setRangeDraft] = useState(() => String(dayCount))
   const [applying, startApplying] = useTransition()
   const applyInFlight = useRef(false)
@@ -61,7 +63,7 @@ export function WeekPlanner({
     rangeDraft !== '' && Number.isInteger(proposedDays) && proposedDays >= 4 && proposedDays <= 360
   const rangeChanged = validRange && proposedDays !== dayCount
   const showRangeStatus = !validRange || applying
-  const { events, loading, refreshing, error, refresh } = useCalendar()
+  const { events, loading, manuallyRefreshing, hasSnapshot, error, refresh } = useCalendar()
   const now = useNow()
   const context = useWeekContext()
   const food = useFoodCalendarIndicatorStatus()
@@ -90,7 +92,7 @@ export function WeekPlanner({
     visiblePlans: visiblePlans.length,
     upcomingPlans: upcoming.length,
     loading,
-    refreshing,
+    hasSnapshot,
     error: !!error,
   })
   const plansByDay = new Map<string, typeof upcoming>()
@@ -98,52 +100,130 @@ export function WeekPlanner({
     const key = dateInputValue(eventDate(event))
     plansByDay.set(key, [...(plansByDay.get(key) ?? []), event])
   }
+  const dayInRange = (key: string | null) => days.findIndex((day) => dateInputValue(day) === key)
+  const requestedPlanIndex = dayInRange(search.get('plans'))
+  const activeIndex =
+    requestedPlanIndex >= 0 ? requestedPlanIndex : Math.max(0, dayInRange(selectedDay))
+  const activeDay = days[activeIndex]
   const next = upcoming[0]
   // Annual events are the calendar's existing birthday/anniversary convention.
   const annual = upcoming.find((event) => event.annually && event.id !== next?.id)
+  function selectedDayAgenda(day: Date, index: number) {
+    const key = dateInputValue(day)
+    const plans = plansByDay.get(key) ?? []
+    const forecast = weather?.data?.find((entry) => entry.date === key)
+    const holiday = context.data?.holidays.data?.find((entry) => entry.date === key)
+    const warnings = warningView.warnings.filter(
+      (warning) => warning.startsOn <= key && warning.endsOn >= key,
+    )
+    const warningIndicator = weatherCalendarIndicator({
+      day: key,
+      warnings,
+      location: warningFeed.data?.location ?? '',
+      updatedAt: warningFeed.data?.updatedAt ?? null,
+      stale: warningView.stale,
+    })
+    const indicators: CalendarIndicator[] = []
+    const pending: PendingCalendarIndicator[] = []
+    const showWarningRefresh = index === 0 && !warningFeed.data && warningFeed.isFetching
+    if (warningIndicator) {
+      indicators.push(warningIndicator)
+    } else if (showWarningRefresh) {
+      pending.push({
+        id: 'weather',
+        label: 'Weather',
+        status: 'Checking weather warnings',
+      })
+    }
+    if (index === 0) {
+      if (food.indicator) indicators.push(food.indicator)
+      else if (food.refreshing)
+        pending.push({ id: 'food', label: 'Food', status: 'Checking food alerts' })
+    }
+    const travelIndicator = travelCalendarIndicator(
+      {
+        day: key,
+        ...travelForDay(key),
+      },
+      index === 0,
+    )
+    const showTravelRefresh = index === 0 && !travelFeed.data && travelFeed.isFetching
+    if (travelIndicator) indicators.push(travelIndicator)
+    else if (showTravelRefresh)
+      pending.push({ id: 'travel', label: 'TfL', status: 'Checking TfL updates' })
+    if (holiday)
+      indicators.push(
+        holidayCalendarIndicator(
+          holiday.title,
+          format(day, 'EEEE d MMMM'),
+          context.data?.holidays.region ?? '',
+        ),
+      )
+    return (
+      <CalendarDayTile
+        agenda
+        key={key}
+        date={day}
+        calendarHref={`/calendar?compose=event&date=${key}`}
+        isToday={index === 0}
+        monthLabel={
+          index === 0 || day.getDate() === 1
+            ? format(day, day.getFullYear() === today.getFullYear() ? 'MMM' : 'MMM yy')
+            : undefined
+        }
+        plans={plans}
+        plansUnavailable={!!error && !hasSnapshot}
+        plansLoading={loading}
+        holidayTitle={holiday?.title}
+        indicators={indicators}
+        pendingIndicators={pending}
+        fuel={index === 0 ? calendarFuel : undefined}
+        fuelBusy={index === 0 && calendarFuelBusy}
+        forecast={
+          forecast && weather ? (
+            <DayWeather
+              day={forecast}
+              location={weather.location}
+              timeZone={weather.timeZone}
+              updatedAt={weather.updatedAt}
+              stale={
+                weather.status === 'stale' ||
+                context.isError ||
+                (weather.updatedAt !== null && now - Date.parse(weather.updatedAt) > 1800000)
+              }
+            />
+          ) : (
+            <p className="calendar-day-tile__forecast-note">
+              {index === 0 && !context.data && context.isFetching ? (
+                <Spinner size="sm" label="Checking the forecast and bank holidays" />
+              ) : context.isLoading ? (
+                'Loading forecast…'
+              ) : weather?.status === 'unconfigured' ? (
+                'Weather off'
+              ) : weather?.data?.length ? (
+                'No forecast yet'
+              ) : (
+                'Forecast unavailable'
+              )}
+            </p>
+          )
+        }
+      />
+    )
+  }
   return (
     <div className="home-diary content-surface">
-      <a className="home-quick-summary" href="#family-overview">
-        <strong>Family at a glance</strong>
-        <span>
-          {overview
-            .filter((entry) => ['shopping', 'jobs', 'polls'].includes(entry.kind))
-            .map(
-              (entry) =>
-                `${entry.count ?? '—'} ${entry.kind === 'shopping' ? 'to pick up' : entry.kind}${entry.status ? ' (' + entry.status + ')' : ''}`,
-            )
-            .join(' · ')}
-        </span>
-      </a>
       <Panel
         variant="plain"
         title="Days ahead"
         action={
           <Link to="/calendar">
-            Open calendar{' '}
-            {loading || refreshing ? (
-              <Spinner
-                size="md"
-                label={loading ? 'Loading family plans…' : 'Refreshing family plans'}
-              />
-            ) : (
-              <Icon icon={ArrowUpRight} />
-            )}
+            Open calendar <Icon icon={ArrowUpRight} />
           </Link>
         }
         className="week-planner"
       >
-        <div className="week-planner__range-caption" role="status">
-          <p className="week-planner__range-current">
-            <span className="week-planner__range-label">
-              {rangeChanged ? 'Preview range' : 'Calendar window'}
-            </span>
-            <strong>
-              {formatRange(rangeChanged ? addDays(today, proposedDays - 1) : rangeEnd)}
-            </strong>
-          </p>
-        </div>
-        <HomeDataError error={error} retry={refresh} busy={refreshing} />
+        <HomeDataError error={error} retry={refresh} busy={manuallyRefreshing} />
         <HorizontalScroll
           toolbarLayout="calendar"
           label="Week Ahead calendar"
@@ -168,6 +248,16 @@ export function WeekPlanner({
                 )
               }}
             >
+              <div className="week-planner__range-caption" role="status">
+                <p className="week-planner__range-current">
+                  <span className="week-planner__range-label">
+                    {rangeChanged ? 'Preview range' : 'Calendar window'}
+                  </span>
+                  <strong>
+                    {formatRange(rangeChanged ? addDays(today, proposedDays - 1) : rangeEnd)}
+                  </strong>
+                </p>
+              </div>
               <div className="week-planner__stepper">
                 <label htmlFor={rangeId} className="sr-only">
                   day view — number of days in calendar range (4 to 360)
@@ -242,113 +332,41 @@ export function WeekPlanner({
           <ol className="week-planner__days" aria-label={`Next ${dayCount} days`}>
             {days.map((day, index) => {
               const key = dateInputValue(day)
-              const plans = plansByDay.get(key) ?? []
-              const forecast = weather?.data?.find((entry) => entry.date === key)
+              const count = plansByDay.get(key)?.length ?? 0
               const holiday = context.data?.holidays.data?.find((entry) => entry.date === key)
-              const warnings = warningView.warnings.filter(
-                (warning) => warning.startsOn <= key && warning.endsOn >= key,
-              )
-              const warningIndicator = weatherCalendarIndicator({
-                day: key,
-                warnings,
-                location: warningFeed.data?.location ?? '',
-                updatedAt: warningFeed.data?.updatedAt ?? null,
-                stale: warningView.stale,
-              })
-              const indicators: CalendarIndicator[] = []
-              const pending: PendingCalendarIndicator[] = []
-              const showWarningRefresh = index === 0 && warningFeed.isFetching
-              if (warningIndicator) {
-                indicators.push({ ...warningIndicator, refreshing: showWarningRefresh })
-              } else if (showWarningRefresh) {
-                pending.push({
-                  id: 'weather',
-                  label: 'Weather',
-                  status: 'Checking weather warnings',
-                })
-              }
-              if (index === 0) {
-                if (food.indicator)
-                  indicators.push({ ...food.indicator, refreshing: food.refreshing })
-                else if (food.refreshing)
-                  pending.push({ id: 'food', label: 'Food', status: 'Checking food alerts' })
-              }
-              const travelIndicator = travelCalendarIndicator(
-                {
-                  day: key,
-                  ...travelForDay(key),
-                },
-                index === 0,
-              )
-              const showTravelRefresh = index === 0 && travelFeed.isFetching
-              if (travelIndicator)
-                indicators.push({ ...travelIndicator, refreshing: showTravelRefresh })
-              else if (showTravelRefresh)
-                pending.push({ id: 'travel', label: 'TfL', status: 'Checking TfL updates' })
-              if (holiday)
-                indicators.push(
-                  holidayCalendarIndicator(
-                    holiday.title,
-                    format(day, 'EEEE d MMMM'),
-                    context.data?.holidays.region ?? '',
-                  ),
-                )
               return (
-                <li key={day.toISOString()}>
-                  <CalendarDayTile
-                    date={day}
-                    calendarHref={`/calendar?compose=event&date=${key}`}
-                    isToday={index === 0}
-                    monthLabel={
-                      index === 0 || day.getDate() === 1
-                        ? format(day, day.getFullYear() === today.getFullYear() ? 'MMM' : 'MMM yy')
-                        : undefined
-                    }
-                    plans={plans}
-                    plansUnavailable={!!error}
-                    plansLoading={loading}
-                    holidayTitle={holiday?.title}
-                    indicators={indicators}
-                    pendingIndicators={pending}
-                    fuel={index === 0 ? calendarFuel : undefined}
-                    fuelBusy={index === 0 && calendarFuelBusy}
-                    forecast={
-                      forecast && weather ? (
-                        <DayWeather
-                          day={forecast}
-                          refreshing={index === 0 && context.isFetching}
-                          location={weather.location}
-                          timeZone={weather.timeZone}
-                          updatedAt={weather.updatedAt}
-                          stale={
-                            weather.status === 'stale' ||
-                            context.isError ||
-                            (weather.updatedAt !== null &&
-                              now - Date.parse(weather.updatedAt) > 1800000)
-                          }
-                        />
-                      ) : (
-                        <p className="calendar-day-tile__forecast-note">
-                          {index === 0 && context.isFetching ? (
-                            <Spinner size="sm" label="Checking the forecast and bank holidays" />
-                          ) : context.isLoading ? (
-                            'Loading forecast…'
-                          ) : weather?.status === 'unconfigured' ? (
-                            'Weather off'
-                          ) : weather?.data?.length ? (
-                            'No forecast yet'
-                          ) : (
-                            'Forecast unavailable'
-                          )}
-                        </p>
-                      )
-                    }
-                  />
+                <li key={key}>
+                  <button
+                    type="button"
+                    className="week-planner__date-button"
+                    aria-pressed={index === activeIndex}
+                    aria-current={index === 0 ? 'date' : undefined}
+                    aria-controls={rangeId + '-agenda'}
+                    aria-label={`${format(day, 'EEEE d MMMM yyyy')}${holiday ? ', ' + holiday.title : ''}${count ? ', ' + count + (count === 1 ? ' plan' : ' plans') : ''}`}
+                    data-weekend={isWeekend(day) || undefined}
+                    data-holiday={!!holiday || undefined}
+                    onClick={() => setSelectedDay(key)}
+                  >
+                    <span>{format(day, 'EEE')}</span>
+                    <strong>{format(day, 'd')}</strong>
+                    <span>{format(day, 'MMM')}</span>
+                    {count > 0 && <span className="week-planner__date-dot" aria-hidden="true" />}
+                  </button>
                 </li>
               )
             })}
           </ol>
         </HorizontalScroll>
+        <section
+          id={rangeId + '-agenda'}
+          className="week-planner__agenda"
+          aria-labelledby={rangeId + '-agenda-title'}
+        >
+          <h3 id={rangeId + '-agenda-title'} aria-live="polite">
+            {activeIndex === 0 ? 'Today' : format(activeDay, 'EEEE d MMMM')}
+          </h3>
+          {selectedDayAgenda(activeDay, activeIndex)}
+        </section>
         {!warningFeed.isLoading && (warningView.unavailable || warningView.stale) && (
           <p className="weather-warnings-status" role="status">
             Weather warning updates are {warningView.unavailable ? 'unavailable' : 'delayed'}.{' '}
@@ -380,8 +398,8 @@ export function WeekPlanner({
       <aside className="home-diary__next" aria-labelledby={rangeId + '-next'}>
         <h2 id={rangeId + '-next'}>Next in your diary</h2>
         {loading ? (
-          <p className="note">Loading next event…</p>
-        ) : error ? (
+          <LoadingState label="Loading family plans…" />
+        ) : error && !hasSnapshot ? (
           <p className="home-diary__unavailable">Open the calendar to check upcoming dates.</p>
         ) : (
           <>

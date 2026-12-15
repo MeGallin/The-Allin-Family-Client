@@ -1,3 +1,5 @@
+import { BusyButtonContent } from '../ui/BusyButtonContent'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { Spinner } from '../ui/Spinner'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRef, useState, type PointerEvent } from 'react'
@@ -47,6 +49,13 @@ export default function HouseholdJobs() {
     refetchOnReconnect: true,
     skipPollingIfUnfocused: true,
   })
+  const refresh = useManualRefresh(
+    async () => {
+      await query.refetch()
+    },
+    !owner || !online || busy,
+  )
+  const retrying = refresh.refreshingFrom === 'retry'
   const { remove, removals } = useRemovals('householdJobs')
   const [scope, setScope] = useState<JobScope>('family')
   const [editing, setEditing] = useState<HouseholdJob | 'new' | null>(null)
@@ -177,10 +186,7 @@ export default function HouseholdJobs() {
   return (
     <div className="household-jobs">
       <div className="jobs-heading">
-        <div>
-          <h2>Household Jobs</h2>
-          <p className="note">A little care for the place we share.</p>
-        </div>
+        <h2>{scope === 'family' ? 'Family jobs' : 'My jobs'}</h2>
         <div className="jobs-scope" role="group" aria-label="Jobs scope">
           {(['family', 'mine'] as const).map((s) => (
             <button
@@ -259,167 +265,177 @@ export default function HouseholdJobs() {
           <span>Done this week</span>
         </div>
       </div>
-      <ContentSurface>
-        <div className="jobs-heading">
-          <div>
-            <h3>{scope === 'family' ? 'Family jobs' : 'My private jobs'}</h3>
-            <p className="note">
-              Target days are a guide.{' '}
-              {scope === 'family'
-                ? 'Moves change the order for everyone.'
-                : 'Only you can see these jobs.'}
-            </p>
+      <div className="content-layout jobs-workspace">
+        <ContentSurface>
+          <div className="jobs-heading">
+            <div>
+              <h3>Open jobs</h3>
+              <p className="note">
+                Target days are a guide.{' '}
+                {scope === 'family'
+                  ? 'Moves change the order for everyone.'
+                  : 'Only you can see these jobs.'}
+              </p>
+            </div>
+            <button disabled={pending || !data} onClick={() => setEditing('new')}>
+              <Icon icon={Plus} />
+              Add job
+            </button>
           </div>
-          <button disabled={pending || !data} onClick={() => setEditing('new')}>
-            <Icon icon={Plus} />
-            Add job
-          </button>
-        </div>
-        <p className="note">
-          Drag a grip to reorder, or focus it and use ↑ / ↓. You can also use the Move up / Move
-          down buttons in job details.
-        </p>
-        <div role="status" className="note">
-          {busy && !detail && orderMessage === 'Saving order…' && <Spinner />}
-          {orderNeedsRefresh[scope]
-            ? 'Order was not confirmed. The previous order is shown. Refresh jobs before moving again.'
-            : orderMessage || feedback}
-        </div>
-        {!query.isLoading &&
-          query.isFetching &&
-          !error &&
-          !query.error &&
-          !orderNeedsRefresh[scope] && (
-            <p className="note" role="status">
-              <Spinner /> Refreshing jobs…
+          <p className="note">
+            Drag a grip to reorder, or focus it and use ↑ / ↓. You can also use the Move up / Move
+            down buttons in job details.
+          </p>
+          <div role="status" className="note">
+            {busy && !detail && orderMessage === 'Saving order…' && <Spinner />}
+            {orderNeedsRefresh[scope]
+              ? 'Order was not confirmed. The previous order is shown. Refresh jobs before moving again.'
+              : orderMessage || feedback}
+          </div>
+          {(error || query.error || orderNeedsRefresh[scope] || retrying) && (
+            <p className="error" role="alert">
+              {'message' in (query.error ?? {})
+                ? String((query.error as { message: string }).message)
+                : error ||
+                  (orderNeedsRefresh[scope]
+                    ? 'Refresh the saved order to continue moving jobs.'
+                    : 'Jobs could not be loaded.')}{' '}
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || !online}
+                aria-disabled={retrying || undefined}
+                aria-busy={retrying || undefined}
+                onClick={() => void refresh.refreshFrom('retry')}
+              >
+                <BusyButtonContent busy={retrying}>Refresh jobs</BusyButtonContent>
+              </button>
             </p>
           )}
-        {(error || query.error || orderNeedsRefresh[scope]) && (
-          <p className="error" role="alert">
-            {'message' in (query.error ?? {})
-              ? String((query.error as { message: string }).message)
-              : error ||
-                (orderNeedsRefresh[scope]
-                  ? 'Refresh the saved order to continue moving jobs.'
-                  : 'Jobs could not be loaded.')}{' '}
-            <button
-              className="secondary"
-              disabled={busy || query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              {!query.isLoading && query.isFetching && <Spinner />}
-              Refresh jobs
-            </button>
-          </p>
-        )}
-        {query.isLoading && <LoadingState label="Loading jobs…" />}
-        {!online && (
-          <p role="alert" className="error">
-            You are offline. Reconnect before changing jobs.
-          </p>
-        )}
-        {data && (
-          <>
-            <div
-              ref={listRef}
-              onPointerMove={dragMove}
-              onPointerUp={endDrag}
-              onPointerCancel={(e) => cancelDrag(e.pointerId)}
-              onLostPointerCapture={(e) => cancelDrag(e.pointerId)}
-              className="jobs-list"
-              role="list"
-              aria-label={scope === 'family' ? 'Shared household jobs' : 'Private household jobs'}
-            >
-              {ordered.map((job, index) => (
-                <article
-                  key={job.id}
-                  data-job={job.id}
-                  className="job-card"
-                  role="listitem"
-                  aria-posinset={index + 1}
-                  aria-setsize={ordered.length}
-                >
-                  <button
-                    className="job-grip secondary"
-                    aria-label={'Move ' + job.title}
-                    aria-describedby="jobs-move-help"
-                    disabled={movePending || !!removals[job.id]}
-                    onPointerDown={(e) => startDrag(e, job.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') {
-                        cancelDrag()
-                        return
-                      }
-                      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.repeat) {
-                        e.preventDefault()
-                        if (!movePending) move(job.id, e.key === 'ArrowUp' ? -1 : 1)
-                      }
-                    }}
-                  >
-                    <Icon icon={GripVertical} />
-                  </button>
-                  <div className="job-card__body">
-                    <button className="job-title" onClick={() => setDetails(job.id)}>
-                      {job.title}
-                    </button>
-                    <p className="job-meta">
-                      {job.area && <span>{job.area}</span>}
-                      <span>
-                        {job.targetDate ? 'Target ' + dateLabel(job.targetDate) : 'Flexible'}
-                      </span>
-                      {job.repeat !== 'none' && (
-                        <span>{job.repeat === 'weekly' ? 'Weekly' : 'Monthly'}</span>
-                      )}
-                    </p>
-                    <p className="note">
-                      {job.assigneeId ? 'With ' + person(job.assigneeId) : 'Anyone can claim'}
-                    </p>
-                    <RemovalNotice removal={removals[job.id]} />
-                  </div>
-                  <div className="job-card__actions">
-                    {job.assigneeId === null && (
-                      <button
-                        className="secondary"
-                        disabled={pending || !!removals[job.id]}
-                        onClick={() => void act('claim', job)}
-                      >
-                        {savingJob?.id === job.id && savingJob.action === 'claim' && <Spinner />}
-                        Claim
-                      </button>
-                    )}
-                    {canFinish(job) && (
-                      <button
-                        disabled={pending || !!removals[job.id]}
-                        onClick={() => void act('complete', job)}
-                      >
-                        {savingJob?.id === job.id && savingJob.action === 'complete' && <Spinner />}
-                        Done
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-            <p id="jobs-move-help" className="note">
-              {open.length
-                ? 'Open a job for notes, assignment, history and more actions.'
-                : 'No open jobs. Add a job whenever you need one.'}
+          {!data && query.isFetching && !retrying && <LoadingState label="Loading jobs…" />}
+          {!online && (
+            <p role="alert" className="error">
+              You are offline. Reconnect before changing jobs.
             </p>
-            {(scoped.some((j) => j.done) || archive.some((j) => j.scope === scope)) && (
-              <details className="jobs-history">
-                <summary>Completed &amp; removed jobs</summary>
-                {all
-                  .filter((j) => j.done || archive.some((a) => a.id === j.id))
-                  .map((job) => (
-                    <button key={job.id} className="secondary" onClick={() => setDetails(job.id)}>
-                      {job.title} · {job.done ? 'Done' : 'Removed'}
+          )}
+          {data && (
+            <>
+              <div
+                ref={listRef}
+                onPointerMove={dragMove}
+                onPointerUp={endDrag}
+                onPointerCancel={(e) => cancelDrag(e.pointerId)}
+                onLostPointerCapture={(e) => cancelDrag(e.pointerId)}
+                className="jobs-list"
+                role="list"
+                aria-label={scope === 'family' ? 'Shared household jobs' : 'Private household jobs'}
+              >
+                {ordered.map((job, index) => (
+                  <article
+                    key={job.id}
+                    data-job={job.id}
+                    className="job-card"
+                    role="listitem"
+                    aria-posinset={index + 1}
+                    aria-setsize={ordered.length}
+                  >
+                    <button
+                      className="job-grip secondary"
+                      aria-label={'Move ' + job.title}
+                      aria-describedby="jobs-move-help"
+                      disabled={movePending || !!removals[job.id]}
+                      onPointerDown={(e) => startDrag(e, job.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          cancelDrag()
+                          return
+                        }
+                        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.repeat) {
+                          e.preventDefault()
+                          if (!movePending) move(job.id, e.key === 'ArrowUp' ? -1 : 1)
+                        }
+                      }}
+                    >
+                      <Icon icon={GripVertical} />
                     </button>
-                  ))}
-              </details>
-            )}
-          </>
+                    <div className="job-card__body">
+                      <button className="job-title" onClick={() => setDetails(job.id)}>
+                        {job.title}
+                      </button>
+                      <p className="job-meta">
+                        {job.area && <span>{job.area}</span>}
+                        <span>
+                          {job.targetDate ? 'Target ' + dateLabel(job.targetDate) : 'Flexible'}
+                        </span>
+                        {job.repeat !== 'none' && (
+                          <span>{job.repeat === 'weekly' ? 'Weekly' : 'Monthly'}</span>
+                        )}
+                      </p>
+                      <p className="note">
+                        {job.assigneeId ? 'With ' + person(job.assigneeId) : 'Anyone can claim'}
+                      </p>
+                      <RemovalNotice removal={removals[job.id]} />
+                    </div>
+                    <div className="job-card__actions">
+                      {job.assigneeId === null && (
+                        <button
+                          className="secondary"
+                          disabled={pending || !!removals[job.id]}
+                          aria-busy={
+                            (savingJob?.id === job.id && savingJob.action === 'claim') || undefined
+                          }
+                          onClick={() => void act('claim', job)}
+                        >
+                          <BusyButtonContent
+                            busy={savingJob?.id === job.id && savingJob.action === 'claim'}
+                          >
+                            Claim
+                          </BusyButtonContent>
+                        </button>
+                      )}
+                      {canFinish(job) && (
+                        <button
+                          disabled={pending || !!removals[job.id]}
+                          aria-busy={
+                            (savingJob?.id === job.id && savingJob.action === 'complete') ||
+                            undefined
+                          }
+                          onClick={() => void act('complete', job)}
+                        >
+                          <BusyButtonContent
+                            busy={savingJob?.id === job.id && savingJob.action === 'complete'}
+                          >
+                            Done
+                          </BusyButtonContent>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <p id="jobs-move-help" className="note">
+                {open.length
+                  ? 'Open a job for notes, assignment, history and more actions.'
+                  : 'No open jobs. Add a job whenever you need one.'}
+              </p>
+            </>
+          )}
+        </ContentSurface>
+        {data && (scoped.some((j) => j.done) || archive.some((j) => j.scope === scope)) && (
+          <ContentSurface className="jobs-history">
+            <details>
+              <summary>Completed &amp; removed jobs</summary>
+              {all
+                .filter((j) => j.done || archive.some((a) => a.id === j.id))
+                .map((job) => (
+                  <button key={job.id} className="secondary" onClick={() => setDetails(job.id)}>
+                    {job.title} · {job.done ? 'Done' : 'Removed'}
+                  </button>
+                ))}
+            </details>
+          </ContentSurface>
         )}
-      </ContentSurface>
+      </div>
       {editing && (
         <JobComposer
           job={editing === 'new' ? undefined : editing}
@@ -474,10 +490,16 @@ export default function HouseholdJobs() {
                   ?.action === 'complete' && (
                   <button
                     disabled={pending || !!removals[detail.id]}
+                    aria-busy={
+                      (savingJob?.id === detail.id && savingJob.action === 'reopen') || undefined
+                    }
                     onClick={() => void act('reopen', detail)}
                   >
-                    {savingJob?.id === detail.id && savingJob.action === 'reopen' && <Spinner />}
-                    Reopen last completion
+                    <BusyButtonContent
+                      busy={savingJob?.id === detail.id && savingJob.action === 'reopen'}
+                    >
+                      Reopen last completion
+                    </BusyButtonContent>
                   </button>
                 )}
               {busy && orderMessage === 'Saving order…' && <Spinner label="Saving job order…" />}

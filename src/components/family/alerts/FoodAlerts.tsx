@@ -1,4 +1,6 @@
-import { Spinner } from '../../ui/Spinner'
+import { LoadingState } from '../../ui/LoadingState'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
+import { useManualRefresh } from '../../../hooks/useManualRefresh'
 import { ShieldAlert } from 'lucide-react'
 import { useId } from 'react'
 import { useFoodAlerts } from '../../../features/food-alerts/useFoodAlerts'
@@ -15,7 +17,11 @@ const allAlerts = 'https://www.food.gov.uk/news-alerts/search/alerts'
 /** Shared FSA notice content, loaded on demand inside the calendar dialog. */
 export function FoodAlerts() {
   const titleId = useId()
-  const { data, isLoading, isError, refetch, isFetching } = useFoodAlerts()
+  const { data, isLoading, isError, refetch } = useFoodAlerts()
+  const refresh = useManualRefresh(async () => {
+    await refetch()
+  }, false)
+  const retrying = refresh.refreshingFrom === 'retry'
   const { alerts, unavailable, stale } = foodAlertView(data, isError, useNow())
   return (
     <section id="food-alerts" tabIndex={-1} className="food-alerts" aria-labelledby={titleId}>
@@ -29,13 +35,11 @@ export function FoodAlerts() {
         href={allAlerts}
         linkLabel="View all alerts"
       />
-      {isLoading ? (
-        <p className="alert-briefing__status" role="status">
-          <Spinner /> Checking the latest food alerts…
-        </p>
+      {isLoading && !retrying ? (
+        <LoadingState label="Checking the latest food alerts…" />
       ) : (
         <>
-          {(unavailable || stale) && (
+          {(unavailable || stale || retrying) && (
             <p className="alert-briefing__status" role="status">
               {alerts?.length
                 ? 'Updates are temporarily unavailable. These notices were last checked earlier; check the FSA for the latest advice.'
@@ -43,16 +47,15 @@ export function FoodAlerts() {
               <button
                 type="button"
                 className="text-button food-alerts__retry"
-                onClick={() => void refetch()}
-                disabled={isFetching}
+                onClick={() => void refresh.refreshFrom('retry')}
+                aria-disabled={retrying || undefined}
+                aria-busy={retrying || undefined}
               >
-                {isFetching && <Spinner />}
-                {isFetching ? 'Checking…' : 'Try again'}
+                <BusyButtonContent busy={retrying} busyLabel="Checking…">
+                  Try again
+                </BusyButtonContent>
               </button>
             </p>
-          )}
-          {isFetching && !unavailable && !stale && (
-            <Spinner label="Checking the latest food alerts…" />
           )}
           {!!alerts?.length && (
             <Accordion
@@ -65,7 +68,7 @@ export function FoodAlerts() {
               }))}
             />
           )}
-          {!unavailable && !alerts?.length && (
+          {!unavailable && !retrying && !alerts?.length && (
             <p className="alert-briefing__status">
               No notices returned by the FSA. View all alerts for official advice.
             </p>

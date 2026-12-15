@@ -1,22 +1,34 @@
+.week-planner > .panel__header {
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  min-height: var(--control-min-height);
+  padding-block: 0;
+}
+.week-planner > .panel__header h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: normal;
+}
 .week-planner > .panel__header a {
   gap: var(--space-1);
 }
 .week-planner__range {
   margin: 0;
   display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: flex-start;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
 }
 .week-planner__stepper {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-1);
 }
 .week-planner__range input {
-  width: var(--space-8);
+  width: var(--control-min-height);
   min-width: 0;
   padding-inline: var(--space-1);
   text-align: center;
@@ -26,25 +38,31 @@
   -moz-appearance: textfield;
 }
 .week-planner__day-count {
-  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex-shrink: 0;
+  width: calc(var(--control-min-height) + var(--space-3));
 }
 .week-planner__day-count input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: var(--control-min-height);
   height: var(--control-min-height);
   padding-block: var(--space-1) var(--space-4);
   font-size: var(--text-lg);
   line-height: var(--line-compact);
 }
 .week-planner__day-count-caption {
-  position: absolute;
-  inset-inline: 0;
-  bottom: var(--space-1);
+  grid-area: 1 / 1;
+  align-self: end;
+  margin: 0 1px var(--space-1);
+  padding-inline: var(--space-1);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   font-weight: 400;
   line-height: 1;
   text-align: center;
+  white-space: nowrap;
   pointer-events: none;
 }
 .week-planner__range input::-webkit-inner-spin-button,
@@ -62,34 +80,26 @@
   color: var(--color-link);
 }
 .week-planner__range .week-planner__apply {
-  width: calc(var(--control-min-height) + var(--space-6));
-  flex: 0 0 calc(var(--control-min-height) + var(--space-6));
-  padding-inline: var(--space-3);
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: var(--control-min-height);
+  padding-inline: var(--space-2);
   font-size: var(--text-xs);
+  white-space: nowrap;
   box-shadow: none;
 }
-.week-planner__range-caption,
-.week-planner__range-proposed {
-  margin: 0;
+.week-planner__range-caption {
+  flex: 0 0 100%;
+  min-width: 0;
 }
-.week-planner__range-current,
-.week-planner__range-proposed {
+.week-planner__range-current {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
+  margin: 0;
   font-size: var(--text-xs);
   line-height: var(--line-compact);
-}
-.week-planner__range-caption {
-  display: grid;
-  gap: var(--space-2);
-  margin-block: var(--space-3) 0;
-}
-.week-planner__range-current {
-  flex-direction: column;
-  align-items: flex-start;
-  margin: 0;
 }
 .week-planner__range-label {
   color: var(--color-text-muted);
@@ -97,8 +107,7 @@
   font-weight: var(--weight-heading);
   text-transform: uppercase;
 }
-.week-planner__range-caption strong,
-.week-planner__range-proposed strong {
+.week-planner__range-caption strong {
   font-weight: var(--weight-heading);
   font-variant-numeric: tabular-nums;
 }
@@ -111,18 +120,17 @@
 .week-planner__range-status p {
   margin: 0;
 }
-.week-planner__range-status .week-planner__range-proposed {
-  padding-left: var(--space-3);
-  border-left: 1px solid var(--color-border);
-  margin-bottom: var(--space-2);
-}
 .week-planner__range-error {
   color: var(--color-error);
 }
+.week-planner__scroll .horizontal-scroll__content {
+  width: 100%;
+}
 .week-planner__days {
+  width: 100%;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(var(--calendar-tile-width), calc(100cqi - var(--space-4)));
+  grid-auto-columns: max(var(--control-min-height), calc((100% - 6 * var(--space-2)) / 7));
   gap: var(--space-2);
   list-style: none;
   padding: 0;
@@ -130,7 +138,7 @@
 }
 .week-planner__scroll {
   container-type: inline-size;
-  margin-block: var(--space-2) var(--space-5);
+  margin-block: 0 var(--space-3);
 }
 .week-planner__days > li {
   display: grid;
@@ -149,47 +157,43 @@
 @container (max-width: 36rem) {
   .week-planner__range {
     grid-column: 1 / -1;
-    grid-row: 1;
-    flex-wrap: wrap;
-    align-items: flex-end;
-  }
-  .week-planner__stepper {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    flex-shrink: 0;
-  }
-  .week-planner__range .week-planner__apply {
-    padding-inline: var(--space-2);
-  }
-  .week-planner__range-status {
-    grid-column: 1;
-    grid-row: 2;
   }
 }
-@media (max-width: 599px) {
-  .home-page .week-planner > .panel__header {
-    padding-block: var(--space-1);
+@container (max-width: 17rem) {
+  .week-planner__range-current {
+    flex-direction: column;
+    align-items: start;
   }
-  .home-page .week-planner__range-caption {
-    margin-top: var(--space-1);
-    min-height: 2.7em;
+}
+@container (max-width: 11rem) {
+  .week-planner__stepper {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: min(var(--space-1), 4px);
+    min-width: 0;
   }
-  .home-page .week-planner__scroll {
-    margin-top: var(--space-1);
+  .week-planner__range .week-planner__step,
+  .week-planner__scroll .horizontal-scroll__arrow {
+    /* Keep the touch target usable when rem-based controls outgrow this row. */
+    flex: 0 0 48px;
+    width: 48px;
+    padding-inline: 0;
   }
-  .home-page .week-planner__range {
-    gap: var(--space-1);
+  .week-planner__range .week-planner__apply {
+    margin-inline-end: auto;
   }
-  .home-page .week-planner__range > label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .week-planner__scroll .horizontal-scroll__controls {
+    max-width: 100%;
+    flex-wrap: wrap;
   }
-  .home-page .week-planner__range input {
-    width: 3.5rem;
-    padding-inline: var(--space-2);
+}
+@container (min-width: 32rem) {
+  .week-planner__range-caption {
+    flex-basis: auto;
+  }
+  .week-planner__range-current {
+    flex-direction: column;
+    align-items: start;
   }
 }
 .weather-warnings-status {
@@ -264,4 +268,54 @@
   color: var(--color-text-muted);
   font-size: var(--text-sm);
   margin-bottom: 0;
+}
+.week-planner__date-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--control-min-height);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  box-shadow: none;
+  font-size: var(--text-caption);
+  line-height: 1.1;
+}
+.week-planner__date-button[data-weekend],
+.week-planner__date-button[data-holiday] {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 8px,
+    color-mix(in srgb, var(--color-accent) 10%, transparent) 8px 9px
+  );
+}
+.week-planner__date-button:hover:not(:disabled),
+.week-planner__date-button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-text);
+}
+.week-planner__date-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.week-planner__date-button strong {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.week-planner__date-dot {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  width: 0.35rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  background: var(--color-link);
+}
+.week-planner__agenda h3 {
+  margin: 0 0 var(--space-2);
+  font: 400 var(--text-lg) / var(--line-compact) var(--font-display);
 }

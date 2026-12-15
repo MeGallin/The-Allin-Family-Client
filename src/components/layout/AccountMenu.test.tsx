@@ -31,27 +31,26 @@ it('keeps account navigation open within the group and dismisses when focus leav
   expect(document.activeElement).toBe(outside)
 })
 
-it('keeps the account trigger stable while showing profile sync or sign-out progress', () => {
-  const menus = (syncingProfile: boolean, loggingOut: boolean) => (
+it('keeps the account trigger stable while showing sign-out progress', () => {
+  const menus = (loggingOut: boolean) => (
     <MemoryRouter>
       <AccountMenu
         user={testUser}
         onChangePassword={vi.fn()}
         onLogout={vi.fn()}
         loggingOut={loggingOut}
-        syncingProfile={syncingProfile}
       />
     </MemoryRouter>
   )
-  const view = render(menus(true, false))
+  const view = render(menus(false))
   const summary = screen.getByLabelText('Account options for ' + testUser.familyName)
   summary.focus()
-  expect(screen.getByRole('status', { name: 'Updating your profile' })).toBeTruthy()
-  view.rerender(menus(true, true))
+  expect(summary.getAttribute('aria-busy')).toBe('false')
+  view.rerender(menus(true))
   expect(screen.getByRole('status', { name: 'Signing out' })).toBeTruthy()
-  expect(screen.queryByRole('status', { name: 'Updating your profile' })).toBeNull()
+  expect(summary.getAttribute('aria-busy')).toBe('true')
   expect(document.activeElement).toBe(summary)
-  view.rerender(menus(false, false))
+  view.rerender(menus(false))
   expect(screen.queryByRole('status')).toBeNull()
   expect(document.activeElement).toBe(summary)
 })

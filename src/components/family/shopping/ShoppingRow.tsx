@@ -1,4 +1,5 @@
 import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { useDraftGuard } from '../../../features/drafts/DraftProtection'
 import { DraftConflict } from '../../ui/DraftConflict'
 import { useEffect, useRef, useState } from 'react'
@@ -194,9 +195,11 @@ export function ShoppingRow({
           <div className="actions">
             <button
               disabled={disabled || missing || !title.trim() || editing.version !== item.version}
+              aria-busy={saving === 'edit' || undefined}
             >
-              {saving === 'edit' && <Spinner />}
-              {saving === 'edit' ? 'Saving…' : 'Save changes'}
+              <BusyButtonContent busy={saving === 'edit'} busyLabel="Saving…">
+                Save changes
+              </BusyButtonContent>
             </button>
             <button
               type="button"

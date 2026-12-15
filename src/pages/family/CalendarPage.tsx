@@ -1,4 +1,4 @@
-import { Spinner } from '../../components/ui/Spinner'
+import { BusyButtonContent } from '../../components/ui/BusyButtonContent'
 import { useCollectionFilters } from '../../hooks/useCollectionFilters'
 import { useCollectionWindow } from '../../hooks/useCollectionWindow'
 import { CollectionMore } from '../../components/ui/CollectionMore'
@@ -19,19 +19,38 @@ import { LoadingState } from '../../components/ui/LoadingState'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Panel } from '../../components/ui/Panel'
 import { RefreshButton } from '../../components/ui/RefreshButton'
+import { Tabs } from '../../components/ui/Tabs'
+import { CalendarMonth } from '../../components/family/calendar/CalendarMonth'
 import { CalendarControls } from '../../components/family/calendar/CalendarControls'
 import { calendarSort, calendarView } from '../../features/calendar/calendar-view'
 import './CalendarPage.css'
 
+const views = [
+  { id: 'agenda', label: 'Agenda' },
+  { id: 'month', label: 'Month' },
+]
+
 const EventComposer = lazy(() => import('../../components/family/calendar/EventComposer'))
 export default function CalendarPage() {
-  const { events, loading, refreshing, pending, error, readError, feedback, refresh, removals } =
-    useCalendar()
+  const {
+    events,
+    loading,
+    refreshing,
+    manuallyRefreshing,
+    pending,
+    error,
+    readError,
+    feedback,
+    refresh,
+    removals,
+  } = useCalendar()
+  const [layout, setLayout] = useState('agenda')
   const [editing, setEditing] = useState<FamilyEvent | null>(null)
   const [search, setSearch] = useSearchParams()
   const selectionOpen = search.has('event') && !editing && search.get('compose') !== 'event'
   const initialDay = validDateInput(search.get('date'))
-  const groups = calendarGroups(events, useNow())
+  const now = useNow()
+  const groups = calendarGroups(events, now)
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const { query, sort, setQuery, setSort, reset } = useCollectionFilters({ sort: calendarSort })
   const shownToday = calendarView(groups.today, query, sort)
@@ -82,7 +101,7 @@ export default function CalendarPage() {
   return (
     <div className="page-stack page-enter calendar-page">
       <PageHeader
-        title="Time together"
+        title="Calendar"
         description="Birthdays, plans and reasons to get together."
         action={
           <Link
@@ -93,7 +112,7 @@ export default function CalendarPage() {
             }
           >
             <Icon icon={CalendarPlus} />
-            Make a plan
+            Add event
           </Link>
         }
       />
@@ -112,8 +131,8 @@ export default function CalendarPage() {
             <p className="note">Times shown in {zone}. Updates refresh automatically.</p>
             <RefreshButton
               label="Refresh calendar"
-              disabled={pending || loading}
-              busy={!loading && refreshing && !error && !selectionOpen}
+              disabled={pending || loading || manuallyRefreshing}
+              busy={manuallyRefreshing && !error && !selectionOpen}
               onClick={refresh}
             />
           </div>
@@ -123,66 +142,89 @@ export default function CalendarPage() {
               <button
                 type="button"
                 className="button-link"
-                disabled={pending || refreshing}
+                disabled={pending || manuallyRefreshing}
+                aria-busy={manuallyRefreshing && !selectionOpen}
                 onClick={refresh}
               >
-                {!loading && refreshing && !selectionOpen && <Spinner />}
-                Try again
+                <BusyButtonContent busy={manuallyRefreshing && !selectionOpen}>
+                  Try again
+                </BusyButtonContent>
               </button>
             </p>
           )}
           {loading ? (
             <LoadingState label="Loading the family calendar…" />
           ) : (
-            <>
-              {[
-                { title: 'Today', window: todayWindow, label: 'today’s plans' },
-                { title: 'Coming up', window: futureWindow, label: 'upcoming plans' },
-                { title: 'Earlier plans', window: pastWindow, label: 'earlier plans' },
-              ]
-                .filter((group) => group.window.total > 0)
-                .map((group) => (
-                  <Panel key={group.title} title={group.title}>
-                    <EventList
-                      events={group.window.items}
-                      onEdit={setEditing}
-                      disabled={pending}
-                      blocks
-                      selectedId={selectedId}
-                      selectedOccurrence={
-                        selected.event ? dateInputValue(eventDate(selected.event)) : null
-                      }
-                    />
-                    <CollectionMore {...group.window} label={group.label} />
-                  </Panel>
-                ))}
-              {!error && count === 0 && (
-                <Panel title="Your calendar">
-                  <EmptyState
-                    icon={CalendarDays}
-                    title={query ? 'No matching events' : 'The diary is clear'}
-                  >
-                    <p>
-                      {query
-                        ? 'Try another name or clear the search.'
-                        : 'Make a plan and give everyone something to look forward to.'}
-                    </p>
-                    {query && (
-                      <button type="button" className="button-link" onClick={() => setQuery('')}>
-                        Clear search
-                      </button>
-                    )}
-                  </EmptyState>
-                </Panel>
+            <Tabs items={views} value={layout} onChange={setLayout} label="Calendar view">
+              {layout === 'month' ? (
+                <CalendarMonth
+                  events={events}
+                  now={now}
+                  query={query}
+                  sort={sort}
+                  disabled={pending}
+                  onEdit={setEditing}
+                />
+              ) : (
+                <>
+                  {[
+                    { title: 'Today', window: todayWindow, label: 'today’s plans' },
+                    { title: 'Coming up', window: futureWindow, label: 'upcoming plans' },
+                    { title: 'Earlier plans', window: pastWindow, label: 'earlier plans' },
+                  ]
+                    .filter((group) => group.window.total > 0)
+                    .map((group) => (
+                      <Panel
+                        key={group.title}
+                        title={group.title}
+                        className="calendar-page__agenda"
+                      >
+                        <EventList
+                          events={group.window.items}
+                          onEdit={setEditing}
+                          disabled={pending}
+                          blocks
+                          selectedId={selectedId}
+                          selectedOccurrence={
+                            selected.event ? dateInputValue(eventDate(selected.event)) : null
+                          }
+                        />
+                        <CollectionMore {...group.window} label={group.label} />
+                      </Panel>
+                    ))}
+                  {!error && count === 0 && (
+                    <Panel title="Your calendar">
+                      <EmptyState
+                        icon={CalendarDays}
+                        title={query ? 'No matching events' : 'The diary is clear'}
+                      >
+                        <p>
+                          {query
+                            ? 'Try another name or clear the search.'
+                            : 'Make a plan and give everyone something to look forward to.'}
+                        </p>
+                        {query && (
+                          <button
+                            type="button"
+                            className="button-link"
+                            onClick={() => setQuery('')}
+                          >
+                            Clear search
+                          </button>
+                        )}
+                      </EmptyState>
+                    </Panel>
+                  )}
+                </>
               )}
-            </>
+            </Tabs>
           )}
           <p className="calendar-page__feedback" role="status">
             {feedback}
           </p>
         </div>
         <aside className="content-layout__aside" aria-label="Calendar history">
-          <Panel title="Calendar history">
+          <Panel title="Calendar history" className="calendar-page__history">
             <CalendarActivity />
           </Panel>
         </aside>
@@ -193,7 +235,7 @@ export default function CalendarPage() {
           reason={selected.reason}
           unavailable={!!readError}
           loading={loading || (refreshing && !selected.event && !readError)}
-          refreshing={!loading && refreshing && (!!selected.event || !!readError)}
+          refreshing={manuallyRefreshing}
           retryDisabled={pending}
           onRetry={refresh}
           outsideResults={!!selected.event && !selectedInResults}

@@ -155,85 +155,89 @@ export function FuelPricesResults({
             {comparison.available.length === 1 ? 'price' : 'prices'} within {radiusMiles}{' '}
             {radiusMiles === 1 ? 'mile' : 'miles'}.
           </p>
-          <details
-            className="fuel-prices__estimate"
-            onToggle={(event) => setEstimateOpen(event.currentTarget.open)}
-          >
-            <summary>Estimate fill cost</summary>
-            <label>
-              Litres
-              <input
-                type="number"
-                inputMode="decimal"
-                min={MIN_LITRES}
-                max={MAX_LITRES}
-                step="any"
-                value={litres}
-                onChange={(event) => setLitres(event.target.value)}
-                aria-invalid={invalidAmount || undefined}
-                aria-describedby={invalidAmount ? litresErrorId : undefined}
-              />
-            </label>
-            {invalidAmount && (
-              <p className="note" id={litresErrorId}>
-                Enter an amount between {MIN_LITRES} and {MAX_LITRES} litres.
-              </p>
-            )}
-          </details>
-          <p className="note" aria-live="polite">
-            Showing {Math.min(visibleCount, comparison.available.length)} of{' '}
-            {comparison.available.length}{' '}
-            {comparison.available.length === 1 ? 'station' : 'stations'}
-          </p>
-          <ol className="fuel-prices__results" role="list" ref={stationList}>
-            {comparison.available.slice(0, visibleCount).map(({ station }) => (
-              <li key={station.id}>
-                <div className="fuel-prices__station">
-                  <div>
-                    <h3 tabIndex={-1}>{station.name}</h3>
-                    <p className="note">
-                      {station.postcode} · {PRICE_FORMAT.format(station.distanceMiles)} mi
-                    </p>
-                  </div>
-                  <a
-                    className="fuel-prices__directions"
-                    href={
-                      'https://www.google.com/maps/dir/?api=1&destination=' +
-                      encodeURIComponent(station.postcode)
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Directions <span aria-hidden="true">↗</span>
-                    <span className="sr-only"> to {station.name} (opens in a new tab)</span>
-                  </a>
-                </div>
-                <div className="fuel-prices__pair">
-                  {FUEL_GRADES.map(([grade, label]) => (
-                    <PriceCell
-                      key={grade}
-                      label={label}
-                      price={station.prices[grade]}
-                      selected={grade === fuel}
-                      litres={estimateOpen && validAmount ? amount : 0}
-                    />
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ol>
-          {visibleCount < comparison.available.length && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                nextStation.current = visibleCount
-                onShowMore()
-              }}
+          <div className="fuel-prices__results-layout">
+            <details
+              className="fuel-prices__estimate"
+              onToggle={(event) => setEstimateOpen(event.currentTarget.open)}
             >
-              Show more stations
-            </button>
-          )}
+              <summary>Estimate fill cost</summary>
+              <label>
+                Litres
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={MIN_LITRES}
+                  max={MAX_LITRES}
+                  step="any"
+                  value={litres}
+                  onChange={(event) => setLitres(event.target.value)}
+                  aria-invalid={invalidAmount || undefined}
+                  aria-describedby={invalidAmount ? litresErrorId : undefined}
+                />
+              </label>
+              {invalidAmount && (
+                <p className="note" id={litresErrorId}>
+                  Enter an amount between {MIN_LITRES} and {MAX_LITRES} litres.
+                </p>
+              )}
+            </details>
+            <section className="fuel-prices__station-list" aria-label="Nearby stations">
+              <p className="note" aria-live="polite">
+                Showing {Math.min(visibleCount, comparison.available.length)} of{' '}
+                {comparison.available.length}{' '}
+                {comparison.available.length === 1 ? 'station' : 'stations'}
+              </p>
+              <ol className="fuel-prices__results" role="list" ref={stationList}>
+                {comparison.available.slice(0, visibleCount).map(({ station }) => (
+                  <li key={station.id}>
+                    <div className="fuel-prices__station">
+                      <div>
+                        <h3 tabIndex={-1}>{station.name}</h3>
+                        <p className="note">
+                          {station.postcode} · {PRICE_FORMAT.format(station.distanceMiles)} mi
+                        </p>
+                      </div>
+                      <a
+                        className="fuel-prices__directions"
+                        href={
+                          'https://www.google.com/maps/dir/?api=1&destination=' +
+                          encodeURIComponent(station.postcode)
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Directions <span aria-hidden="true">↗</span>
+                        <span className="sr-only"> to {station.name} (opens in a new tab)</span>
+                      </a>
+                    </div>
+                    <div className="fuel-prices__pair">
+                      {FUEL_GRADES.map(([grade, label]) => (
+                        <PriceCell
+                          key={grade}
+                          label={label}
+                          price={station.prices[grade]}
+                          selected={grade === fuel}
+                          litres={estimateOpen && validAmount ? amount : 0}
+                        />
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {visibleCount < comparison.available.length && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    nextStation.current = visibleCount
+                    onShowMore()
+                  }}
+                >
+                  Show more stations
+                </button>
+              )}
+            </section>
+          </div>
         </>
       ) : (
         <p>

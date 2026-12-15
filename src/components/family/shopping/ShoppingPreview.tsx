@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { Link } from 'react-router'
 import { CheckCheck } from 'lucide-react'
 import { useShopping } from '../../../features/shopping/useShopping'
@@ -10,12 +10,19 @@ import { ShoppingList } from './ShoppingList'
 import './ShoppingPreview.css'
 
 export function ShoppingPreview() {
-  const { items: shopping, loading, refreshing, error, feedback, refresh, pending } = useShopping()
+  const {
+    items: shopping,
+    loading,
+    manuallyRefreshing,
+    error,
+    feedback,
+    refresh,
+    pending,
+  } = useShopping()
   const needed = shoppingView(shopping, '', 'priority', 'needed')
   const remaining = needed.length
   return (
     <Panel title="Shopping" action={<Link to={builtinWidgetPath('shopping')}>Open list</Link>}>
-      {!loading && refreshing && !error && <Spinner label="Refreshing the shared list…" />}
       {error && shopping.length > 0 && (
         <div>
           <p className="error" role="alert">
@@ -24,11 +31,11 @@ export function ShoppingPreview() {
           <button
             type="button"
             className="secondary"
-            disabled={pending || refreshing}
+            disabled={pending || manuallyRefreshing}
+            aria-busy={manuallyRefreshing || undefined}
             onClick={refresh}
           >
-            {refreshing && <Spinner />}
-            Try again
+            <BusyButtonContent busy={manuallyRefreshing}>Try again</BusyButtonContent>
           </button>
         </div>
       )}

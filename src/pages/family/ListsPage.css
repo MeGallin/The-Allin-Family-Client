@@ -1,6 +1,6 @@
-.lists-page > .panel,
-.lists-page > .view-controls {
-  max-width: 48rem;
+.lists-page .panel__header h2 {
+  color: var(--color-text);
+  font: 400 var(--text-xl) / var(--line-compact) var(--font-display);
 }
 .lists-page__count {
   font-size: var(--text-sm);
@@ -10,6 +10,10 @@
 .shopping-add {
   margin: 0 0 var(--space-4);
   gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
 }
 .shopping-add > label {
   font-size: var(--text-sm);
@@ -38,8 +42,11 @@
   margin: var(--space-3) 0 0;
   overflow-wrap: anywhere;
 }
-@container family-content (min-width: 32rem) {
+@container family-content (max-width: 22rem) {
   .shopping-add__controls {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shopping-add__controls button {
+    justify-self: start;
   }
 }

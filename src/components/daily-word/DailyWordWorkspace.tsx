@@ -1,7 +1,6 @@
 import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { RefreshCw } from 'lucide-react'
 import { ActionIndicator } from '../ui/ActionIndicator'
-import { Spinner } from '../ui/Spinner'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDailyWord } from '../../features/daily-word/useDailyWord'
@@ -83,14 +82,18 @@ function DailyWordHelp() {
 }
 export default function DailyWordWorkspace({ onInstall }: { onInstall: () => void }) {
   const word = useDailyWord()
+  const manual = useManualRefresh(async () => {
+    await word.refresh()
+  }, word.pending || word.offline)
+  const retrying = manual.refreshingFrom === 'retry'
   const [retained, setRetained] = useState<WordSnapshot | null>(
     word.installed ? (word.data ?? null) : null,
   )
   useEffect(() => {
     if (word.installed && word.data) setRetained(word.data)
   }, [word.installed, word.data])
-  if (word.loading) return <LoadingState label="Opening your personal Daily Word…" />
   if (retained) return <DailyWordBoard initial={retained} word={word} onInstall={onInstall} />
+  if (word.loading && !retrying) return <LoadingState label="Opening your personal Daily Word…" />
   if (!word.installed || !word.data)
     return (
       <ContentSurface>
@@ -116,11 +119,12 @@ export default function DailyWordWorkspace({ onInstall }: { onInstall: () => voi
           <button
             type="button"
             className="secondary"
-            onClick={word.refresh}
-            disabled={word.refreshing}
-            aria-busy={word.refreshing || undefined}
+            onClick={() => void manual.refreshFrom('retry')}
+            disabled={word.pending || word.offline}
+            aria-disabled={retrying || undefined}
+            aria-busy={retrying || undefined}
           >
-            <ActionIndicator busy={word.refreshing} icon={RefreshCw} />
+            <ActionIndicator busy={retrying} icon={RefreshCw} />
             Refresh
           </button>
         </div>
@@ -300,10 +304,8 @@ function DailyWordBoard({
   return (
     <ContentSurface className="daily-word">
       <header className="dw-heading">
-        {word.refreshing && !refreshingFrom && <Spinner label="Refreshing Daily Word…" />}
         <div>
-          <p className="eyebrow">A little room for word play</p>
-          <h2>Daily Word</h2>
+          <h2>Today’s word</h2>
           <p>Five letters. Six chances. One word together.</p>
         </div>
       </header>

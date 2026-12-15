@@ -1,7 +1,7 @@
-import { Spinner } from '../ui/Spinner'
-import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { EyeOff, Settings2, Trash2 } from 'lucide-react'
-import { WidgetGlyph } from './WidgetGlyph'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, EyeOff, Settings2, Trash2 } from 'lucide-react'
+import { WidgetAppIcon } from './WidgetStoreArt'
 import type { FuelGrade } from '../../services/fuel-prices-api'
 import type { FamilyWidget } from '../../features/widgets/types'
 import { useWidgets } from '../../features/widgets/useWidgets'
@@ -28,9 +28,17 @@ const FuelPricesWorkspace = lazy(() => import('../fuel-prices/FuelPricesWorkspac
 const JobsWidget = lazy(() => import('../household-jobs/HouseholdJobs'))
 const ShoppingWidget = lazy(() => import('../../pages/family/ListsPage'))
 const PollsWidget = lazy(() => import('../../pages/family/PollsPage'))
+
+function closeChooser(chooser: HTMLDetailsElement | null) {
+  if (!chooser?.open) return
+  if (chooser.contains(document.activeElement)) chooser.querySelector('summary')?.focus()
+  chooser.open = false
+}
+
 export function WidgetShelf({
   scope,
   selectedId,
+  selectedTool,
   onSelect,
   onEdit,
   onRemove,
@@ -43,6 +51,7 @@ export function WidgetShelf({
 }: {
   scope: 'mine' | 'family'
   selectedId: string
+  selectedTool: string | null
   onSelect: (id: string) => void
   onEdit: (widget: FamilyWidget) => void
   onRemove: (widget: FamilyWidget) => void
@@ -76,16 +85,36 @@ export function WidgetShelf({
     }
   }
   const [menuOpen, setMenuOpen] = useState(false)
+  const chooser = useRef<HTMLDetailsElement>(null)
+  const showChooser = scope === 'family' || visible.length > 0 || !!extraShelfItem
+  useEffect(() => {
+    const details = chooser.current
+    if (!details) return
+    // Wait for the committed selection so a cancelled draft guard leaves the shelf open.
+    if (compactShelf) closeChooser(details)
+    else details.open = true
+  }, [compactShelf, selectedId, selectedTool, showChooser])
   return (
     <div className="widget-shelf">
-      {(scope === 'family' || visible.length > 0 || !!extraShelfItem) && (
+      {showChooser && (
         <details
+          ref={chooser}
           className={'widget-shelf__chooser' + (compactShelf ? ' is-compact' : '')}
-          open={compactShelf ? undefined : true}
         >
-          <summary>Choose another widget</summary>
+          <summary>
+            Choose another widget <Icon icon={ChevronDown} />
+          </summary>
           <HorizontalScroll className="widget-shelf__scroller" label="Your widget shelf">
-            <div className="widget-shelf__collection">
+            <div
+              className="widget-shelf__collection"
+              onClickCapture={(event) => {
+                if (!compactShelf || !(event.target instanceof Element)) return
+                if (!event.target.closest('button[aria-pressed="true"]')) return
+                // Re-selecting the active card should leave its filters and drafts in place.
+                event.stopPropagation()
+                closeChooser(chooser.current)
+              }}
+            >
               {extraShelfItem}
               {scope === 'family' &&
                 builtinWidgets.map((widget) => (
@@ -96,7 +125,7 @@ export function WidgetShelf({
                     aria-pressed={builtin?.id === widget.id}
                     onClick={() => onBuiltinSelect(widget.id)}
                   >
-                    <WidgetGlyph id={widget.id} />
+                    <WidgetAppIcon id={widget.id} compact />
                     <span>
                       <strong>{widget.title}</strong>
                       <small>Installed · Family</small>
@@ -111,7 +140,8 @@ export function WidgetShelf({
                   aria-pressed={widget.id === selected?.id}
                   onClick={() => onSelect(widget.id)}
                 >
-                  <WidgetGlyph
+                  <WidgetAppIcon
+                    compact
                     id={
                       widget.kind === 'fuel-prices'
                         ? 'fuel'
@@ -288,10 +318,15 @@ export function WidgetShelf({
                     type="button"
                     className="secondary"
                     disabled={pending}
+                    aria-busy={changingVisibility === selected.id || undefined}
                     onClick={() => void changeVisibility(selected, true)}
                   >
-                    {changingVisibility === selected.id ? <Spinner /> : <Icon icon={EyeOff} />}
-                    Hide for me
+                    <BusyButtonContent
+                      busy={changingVisibility === selected.id}
+                      icon={<Icon icon={EyeOff} />}
+                    >
+                      Hide for me
+                    </BusyButtonContent>
                   </button>
                 )}
               </ContentSurface>
@@ -321,10 +356,12 @@ export function WidgetShelf({
                   className="secondary"
                   key={widget.id}
                   disabled={pending}
+                  aria-busy={changingVisibility === widget.id || undefined}
                   onClick={() => void changeVisibility(widget, false)}
                 >
-                  {changingVisibility === widget.id && <Spinner />}
-                  Show {widget.title} · {widget.owner.name}
+                  <BusyButtonContent busy={changingVisibility === widget.id}>
+                    Show {widget.title} · {widget.owner.name}
+                  </BusyButtonContent>
                 </button>
               ))}
           </div>

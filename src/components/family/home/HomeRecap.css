@@ -26,15 +26,11 @@
   flex-shrink: 0;
 }
 .home-recap__tag-label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-2);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.home-recap__status::before {
-  content: '·';
-  margin-right: var(--space-2);
+.home-recap__context::before {
+  content: ' ';
 }
 .home-recap__tag--new {
   border-color: var(--color-accent);
@@ -143,6 +139,16 @@
 }
 .home-recap__error p {
   margin-block: var(--space-2);
+}
+@container family-content (max-width: 11rem) {
+  .home-recap__tag {
+    gap: min(var(--space-2), 2vw);
+    padding-inline: min(var(--space-3), 4vw);
+  }
+  .home-recap__tag > .ui-icon {
+    width: min(var(--icon-size), 6vw);
+    height: min(var(--icon-size), 6vw);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .home-recap__disclosure,

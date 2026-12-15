@@ -16,6 +16,7 @@
   flex-wrap: wrap;
 }
 .sudoku-board h2 {
+  font-family: var(--font-display);
   font-size: var(--text-xl);
   margin: 0;
 }
@@ -33,6 +34,9 @@
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
+  padding: var(--space-2);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-card);
 }
 .sudoku-board__toolbar button {
   font-size: var(--text-xs);
@@ -51,7 +55,7 @@
 }
 .sudoku-grid {
   width: 100%;
-  max-width: 32rem;
+  max-width: 29rem;
   justify-self: center;
   border: 3px solid var(--color-text-muted);
   background: var(--color-surface-muted);
@@ -97,6 +101,7 @@
   overflow: hidden;
 }
 .sudoku-board .sudoku-cell.is-given {
+  background: var(--color-surface);
   font-weight: 750;
   color: var(--color-text);
 }
@@ -185,6 +190,16 @@
 }
 .sudoku-help {
   min-width: 0;
+  padding-inline: var(--space-3);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-control);
+}
+
+.sudoku-help summary {
+  min-height: var(--control-min-height);
+  align-content: center;
+  cursor: pointer;
+  color: var(--color-link);
 }
 .sudoku-help > :not(summary) {
   max-width: 70ch;
@@ -217,7 +232,7 @@
   }
   .sudoku-board__toolbar {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.35rem), 1fr));
   }
   .sudoku-board__toolbar button {
     flex-direction: column;

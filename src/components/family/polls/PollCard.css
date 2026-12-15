@@ -1,8 +1,10 @@
 .poll-card {
   scroll-margin-top: var(--space-5);
   min-width: 0;
-  padding-block: var(--space-5);
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
   overflow-wrap: anywhere;
 }
 .poll-card__header {
@@ -13,7 +15,7 @@
 .poll-card__header h2,
 .poll-card__header h3 {
   margin: 0;
-  font-size: var(--text-xl);
+  font: 400 var(--text-xl) / var(--line-compact) var(--font-display);
 }
 .poll-card__header .status-label {
   justify-self: start;
@@ -34,13 +36,16 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface-raised);
   cursor: pointer;
   min-width: 0;
   font-weight: 500;
   min-height: var(--control-min-height);
+}
+.poll-card__choice:hover:not(:has(:disabled)) {
+  border-color: var(--color-accent);
 }
 .poll-card__choices:disabled .poll-card__choice {
   cursor: default;

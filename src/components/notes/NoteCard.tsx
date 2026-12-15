@@ -1,7 +1,7 @@
 import { useRemovals } from '../../features/removals/useRemovals'
 import { RemovalNotice } from '../removals/RemovalNotice'
 import { Link } from 'react-router'
-import { useState } from 'react'
+import type { Ref } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { PersonalNote } from '../../features/notes/types'
 import { Icon } from '../ui/Icon'
@@ -9,37 +9,34 @@ import { FriendlyTime } from '../ui/FriendlyTime'
 import { exactDate } from '../../lib/friendly-dates'
 import { formatEventDay } from '../../lib/dates'
 import { noteAppearance } from './note-appearance'
-import { NotePin } from './NotePin'
 import './NoteCard.css'
-export function NoteCard({ note, onAction }: { note: PersonalNote; onAction: () => void }) {
+export function NoteCard({
+  note,
+  headingRef,
+  onAction,
+}: {
+  note: PersonalNote
+  headingRef: Ref<HTMLHeadingElement>
+  onAction: () => void
+}) {
   const { removals } = useRemovals('notes')
   const removal = removals[note.id]
-  const [reading, setReading] = useState(false)
-  const appearance = noteAppearance(note.id)
+  const { paper } = noteAppearance(note.id)
   return (
-    <article className="note-card" data-paper={appearance.paper} data-tilt={appearance.tilt}>
-      <NotePin />
-      <span className="note-card__curl" aria-hidden="true" />
+    <article className="note-card" data-paper={paper}>
       <header>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {note.title}
+        </h2>
         <p className="note-card__date">
           <time dateTime={note.noteDate}>{formatEventDay(note.noteDate + 'T00:00:00')}</time>
         </p>
-        <h2>{note.title}</h2>
       </header>
-      {!reading && (
-        <p className="note-card__excerpt">
-          {note.body.length > 180 ? note.body.slice(0, 180).trimEnd() + '…' : note.body}
-        </p>
-      )}
-      <details
-        className="note-card__reading"
-        onToggle={(event) => setReading(event.currentTarget.open)}
-      >
-        <summary>Read full note</summary>
+      <div className="note-card__reading">
         {note.header && <p className="note-card__header">{note.header}</p>}
         <div className="note-card__body">{note.body}</div>
         {note.footer && <footer className="note-card__footer">{note.footer}</footer>}
-      </details>
+      </div>
       <p className="note-card__meta">
         Created <FriendlyTime value={note.createdAt} />
         {note.version > 1 && (

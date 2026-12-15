@@ -3,9 +3,9 @@ import { useCollectionFilters } from '../../hooks/useCollectionFilters'
 import { useCollectionWindow } from '../../hooks/useCollectionWindow'
 import { CollectionMore } from '../../components/ui/CollectionMore'
 import { useEditingRecord } from '../../hooks/useEditingRecord'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { LockKeyhole, NotebookPen, Plus } from 'lucide-react'
+import { ArrowLeft, ChevronRight, LockKeyhole, NotebookPen, Plus } from 'lucide-react'
 import { useAppSelector } from '../../app/store-hooks'
 import { usePersonalNotes } from '../../features/notes/usePersonalNotes'
 import { noteSorts, notesView, noteSort } from '../../features/notes/notes-view'
@@ -17,6 +17,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ViewControls } from '../../components/ui/ViewControls'
 import { NoteCard } from '../../components/notes/NoteCard'
 import { NoteHistory } from '../../components/notes/NoteHistory'
+import { noteAppearance } from '../../components/notes/note-appearance'
 import './PersonalNotesPage.css'
 const NoteComposer = lazy(() => import('../../components/notes/NoteComposer'))
 const NoteRemoval = lazy(() => import('../../components/notes/NoteRemoval'))
@@ -26,6 +27,7 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
     activity,
     loading,
     fetching,
+    manuallyRefreshing,
     offline,
     hasSnapshot,
     pending,
@@ -50,6 +52,9 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
     viewKey: query + ':' + sort,
     targetId: search.get('edit') ?? search.get('remove'),
   })
+  const [selectedId, setSelectedId] = useState<string>()
+  const selectedButton = useRef<HTMLButtonElement>(null)
+  const detailHeading = useRef<HTMLHeadingElement>(null)
   const editing = useEditingRecord(notes, search.get('edit'))
   const removing = notes.find((note) => note.id === search.get('remove'))
   const missing =
@@ -59,6 +64,15 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
     (search.has('edit') || search.has('remove')) &&
     !editing &&
     !removing
+  const selected = collection.items.find((note) => note.id === selectedId) ?? collection.items[0]
+
+  function openNote(id: string) {
+    setSelectedId(id)
+    if (window.matchMedia('(width < 48rem)').matches) {
+      requestAnimationFrame(() => detailHeading.current?.focus())
+    }
+  }
+
   function close() {
     setSearch(
       (current) => {
@@ -84,8 +98,9 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
           </Link>
         }
       />
-      <div className="content-layout">
-        <ContentSurface>
+      <div className="personal-notes-page__layout">
+        <ContentSurface className="personal-notes-page__master">
+          <h2 className="personal-notes-page__section-title">Only you</h2>
           {notes.length > 0 && (
             <ViewControls
               label="Your note filters and sorting"
@@ -107,7 +122,7 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
           <CollectionToolbar
             label="Refresh notes"
             busy={offline || pending || fetching}
-            refreshing={fetching && !loading}
+            refreshing={manuallyRefreshing && !loading}
             feedback={feedback}
             onRefresh={refresh}
           >
@@ -156,17 +171,49 @@ export default function PersonalNotesPage({ onSessionExpired }: { onSessionExpir
             </EmptyState>
           ) : (
             <>
-              <div className="personal-notes-page__list">
+              <ul className="personal-notes-page__list" aria-label="Your notes">
                 {collection.items.map((note) => (
-                  <NoteCard key={note.id} note={note} onAction={clearError} />
+                  <li key={note.id}>
+                    <button
+                      type="button"
+                      className="personal-notes-page__row"
+                      data-paper={noteAppearance(note.id).paper}
+                      aria-current={selected?.id === note.id ? 'true' : undefined}
+                      aria-controls="personal-note-detail"
+                      ref={selected?.id === note.id ? selectedButton : null}
+                      onClick={() => openNote(note.id)}
+                    >
+                      <span className="personal-notes-page__paper-dot" aria-hidden="true" />
+                      <span>{note.title}</span>
+                      <Icon icon={ChevronRight} />
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
               <CollectionMore {...collection} label="notes" />
             </>
           )}
         </ContentSurface>
+        {selected && (
+          <ContentSurface id="personal-note-detail" className="personal-notes-page__detail">
+            <button
+              type="button"
+              className="secondary personal-notes-page__back"
+              onClick={() => selectedButton.current?.focus()}
+            >
+              <Icon icon={ArrowLeft} />
+              Back to note list
+            </button>
+            <NoteCard
+              key={selected.id}
+              note={selected}
+              headingRef={detailHeading}
+              onAction={clearError}
+            />
+          </ContentSurface>
+        )}
         {(!offline || hasSnapshot) && (
-          <aside className="content-layout__aside" aria-label="Your private note history">
+          <aside className="personal-notes-page__history" aria-label="Your private note history">
             <ContentSurface>
               <NoteHistory activity={activity} />
             </ContentSurface>

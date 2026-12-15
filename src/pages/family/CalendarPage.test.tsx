@@ -83,6 +83,7 @@ function mount(url = '/calendar') {
   })
 }
 beforeEach(() => {
+  state.now = Date.parse('2026-10-25T13:00:00Z')
   state.events = [
     event('31', '2026-10-25T12:00:00Z'),
     event('32', '2026-10-25T12:00:00Z'),
@@ -96,6 +97,46 @@ beforeEach(() => {
   state.refresh.mockReset()
   state.error = ''
   state.removals = {}
+})
+it('preserves the preferred month day across year boundaries and shorter months', () => {
+  state.now = new Date(2026, 11, 15, 12).getTime()
+  state.events = [
+    event('51', '2026-12-31T12:00:00Z', 'Family lunch'),
+    event('52', '2026-12-31T13:00:00Z', 'New Year plans'),
+  ]
+  mount('/calendar')
+  fireEvent.click(screen.getByRole('tab', { name: 'Month' }))
+  const month = within(screen.getByRole('tabpanel', { name: 'Month' }))
+  const next = month.getByRole('button', { name: 'Next month' })
+  const previous = month.getByRole('button', { name: 'Previous month' })
+  const selected = (name: string) => expect(month.getByRole('radio', { checked: true, name }))
+  selected('Tuesday, 15 December 2026, 0 plans').toBeTruthy()
+  fireEvent.click(next)
+  selected('Friday, 15 January 2027, 0 plans').toBeTruthy()
+  fireEvent.click(previous)
+  selected('Tuesday, 15 December 2026, 0 plans').toBeTruthy()
+
+  fireEvent.click(month.getByRole('radio', { name: 'Thursday, 31 December 2026, 2 plans' }))
+  expect(month.getByText('Family lunch')).toBeTruthy()
+  expect(month.getByText('New Year plans')).toBeTruthy()
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Name or event' }), {
+    target: { value: 'Family lunch' },
+  })
+  selected('Thursday, 31 December 2026, 1 plan').toBeTruthy()
+  expect(month.getByText('Family lunch')).toBeTruthy()
+  expect(month.queryByText('New Year plans')).toBeNull()
+  for (const date of [
+    'Sunday, 31 January 2027',
+    'Sunday, 28 February 2027',
+    'Wednesday, 31 March 2027',
+  ]) {
+    fireEvent.click(next)
+    selected(date + ', 0 plans').toBeTruthy()
+  }
+  for (const date of ['Sunday, 28 February 2027', 'Sunday, 31 January 2027']) {
+    fireEvent.click(previous)
+    selected(date + ', 0 plans').toBeTruthy()
+  }
 })
 describe('Calendar successful groups and exact read-only event selection', () => {
   it('keeps the same dialog and linked annual occurrence through failure, retry and recovery', async () => {

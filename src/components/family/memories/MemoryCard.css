@@ -2,13 +2,13 @@
   scroll-margin-top: var(--space-3);
   min-width: 0;
   overflow: hidden;
-  background: transparent;
-  border: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   box-shadow: none;
 }
 .memory-card__content {
-  padding: var(--space-4) 0;
+  padding: var(--space-4);
 }
 .memory-card__label {
   font-size: var(--text-xs);
@@ -18,7 +18,8 @@
 .memory-card__title {
   margin-bottom: var(--space-3);
   font-size: var(--text-2xl);
-  font-weight: 650;
+  font-family: var(--font-display);
+  font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
@@ -81,8 +82,19 @@
 .memory-card__reaction[aria-pressed='true'] .ui-icon {
   fill: var(--color-accent-soft);
 }
-.memory-card--featured .family-image {
-  aspect-ratio: auto;
+.memory-card > .memory-photo,
+.memory-card .family-image {
+  border-radius: 0;
+}
+.memory-card .family-image img {
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+}
+.memory-card > .memory-photo:focus-visible {
+  outline-offset: -3px;
+}
+.memory-card--featured .family-image img {
+  aspect-ratio: 16 / 9;
 }
 @container family-content (min-width: 46rem) {
   .memory-card--featured .memory-card__title {

@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { useCollectionWindow } from '../../../hooks/useCollectionWindow'
 import { CollectionMore } from '../../ui/CollectionMore'
 import { useCallback, useState } from 'react'
@@ -23,7 +23,7 @@ export function ShoppingList({
   viewKey?: string
   onReset?: () => void
 }) {
-  const { items: shopping, loading, refreshing, error, pending, refresh } = useShopping()
+  const { items: shopping, loading, manuallyRefreshing, error, pending, refresh } = useShopping()
   const [editingRows, setEditingRows] = useState<Record<string, ShoppingItem>>({})
   const trackEditing = useCallback((id: string, item: ShoppingItem | null) => {
     setEditingRows((previous) => {
@@ -49,9 +49,14 @@ export function ShoppingList({
         <p className="error" role="alert">
           {error}
         </p>
-        <button type="button" className="secondary" disabled={refreshing} onClick={refresh}>
-          {refreshing && <Spinner />}
-          Try again
+        <button
+          type="button"
+          className="secondary"
+          disabled={manuallyRefreshing}
+          aria-busy={manuallyRefreshing || undefined}
+          onClick={refresh}
+        >
+          <BusyButtonContent busy={manuallyRefreshing}>Try again</BusyButtonContent>
         </button>
       </div>
     )

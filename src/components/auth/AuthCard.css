@@ -1,0 +1,78 @@
+.auth-card {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+.auth-card__scene {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(6rem, 25vw, 11rem);
+  overflow: hidden;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: var(--color-surface-raised);
+}
+.auth-card[data-compact] .auth-card__scene {
+  min-height: clamp(5rem, 16vw, 7rem);
+}
+.auth-card__body {
+  position: relative;
+  min-width: 0;
+  padding-block: var(--panel-padding);
+  padding-inline: min(var(--panel-padding), 5vw);
+}
+.auth-card .auth-card__mascot {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-end: var(--space-6);
+  width: clamp(4.5rem, 14vw, 6rem);
+  /* Align the integrated perch with the landscape and form seam. */
+  transform: translateY(6%);
+}
+.auth-card[data-compact] .auth-card__mascot {
+  width: clamp(3.5rem, 12vw, 4.5rem);
+}
+.auth-card__brand {
+  display: flex;
+  align-items: center;
+  margin-block-end: var(--space-2);
+}
+.auth-card__brand > .family-logo {
+  --family-logo-mark: min(var(--brand-shield-medium), 26vw);
+}
+.auth-card__body h1 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: min(var(--text-3xl), 13vw);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.auth-card__body form,
+.auth-card__body .login-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth-card__body form :is(button, label, p) {
+  overflow-wrap: anywhere;
+}
+.auth-card__body input {
+  padding-inline: min(0.875rem, 4.5vw);
+}
+.auth-card__body .password-input {
+  --auth-reveal-width: min(var(--control-min-height), max(48px, 18vw));
+}
+.auth-card__body .password-input > input {
+  padding-inline-end: calc(var(--auth-reveal-width) + min(var(--space-3), 4vw));
+}
+.auth-card__body .password-input > .password-input__toggle {
+  width: var(--auth-reveal-width);
+}
+.auth-card__intro {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-compact);
+}

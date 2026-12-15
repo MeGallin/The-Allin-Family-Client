@@ -1,0 +1,26 @@
+.busy-button-content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.busy-button-content__icon,
+.busy-button-content__label {
+  display: inline-grid;
+}
+.busy-button-content__icon {
+  flex: none;
+  place-items: center;
+}
+.busy-button-content__icon > span,
+.busy-button-content__label > span {
+  grid-area: 1 / 1;
+}
+.busy-button-content[data-busy='true'] .busy-button-content__idle,
+.busy-button-content[data-busy='false'] .busy-button-content__pending {
+  visibility: hidden;
+}
+.busy-button-content__placeholder {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}

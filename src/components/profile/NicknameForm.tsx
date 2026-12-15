@@ -1,6 +1,6 @@
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { DraftConflict } from '../ui/DraftConflict'
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { profileApi } from '../../services/profile-query'
 import { shoppingError } from '../../services/shopping-query'
@@ -84,7 +84,9 @@ export function NicknameForm({ profile, admin = false }: { profile: FamilyUser; 
         </p>
       )}
       <button type="submit" disabled={isLoading || changedElsewhere} aria-busy={isLoading}>
-        {isLoading && <Spinner size="xs" />} {isLoading ? 'Saving…' : 'Save nickname'}
+        <BusyButtonContent busy={isLoading} busyLabel="Saving…">
+          Save nickname
+        </BusyButtonContent>
       </button>
       <p className="nickname-form__feedback" role="status">
         {feedback}

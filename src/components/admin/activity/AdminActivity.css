@@ -68,12 +68,13 @@
 }
 
 .admin-activity__day {
-  font-size: var(--text-sm);
-  color: var(--color-link);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-text);
   font-weight: 500;
   margin: var(--space-4) 0;
   padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border-strong);
+  border-bottom: 1px solid var(--color-border);
 }
 .admin-activity__entry > p:first-of-type {
   font-size: var(--text-md);

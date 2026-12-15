@@ -8,7 +8,7 @@ import {
   mutateAdvertising,
 } from '../../../services/advertising-api'
 import { LoadingState } from '../../ui/LoadingState'
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { AdvertCard } from '../../advertising/AdvertCard'
 import { CopySettings } from './CopySettings'
 import { ScheduleSettings } from './ScheduleSettings'
@@ -147,7 +147,9 @@ export default function AdminAdvertising() {
       <section className="content-surface">
         {error ? (
           <>
-            <p role="alert">{error}</p>
+            <p className="feedback feedback--error" role="alert">
+              {error}
+            </p>
             <button type="button" onClick={() => void reload()}>
               Try again
             </button>
@@ -166,9 +168,20 @@ export default function AdminAdvertising() {
           controls preparation and publication.
         </p>
       </header>
-      {error && <p role="alert">{error}</p>}
-      {feedback && <p role="status">{feedback}</p>}
-      <section aria-label="Advertising overview">
+      {error && (
+        <p className="feedback feedback--error" role="alert">
+          {error}
+        </p>
+      )}
+      {feedback && (
+        <p className="feedback" role="status">
+          {feedback}
+        </p>
+      )}
+      <section
+        className="content-surface advert-settings__surface"
+        aria-label="Advertising overview"
+      >
         <h3>Overview</h3>
         <dl className="advert-settings__overview">
           <div>
@@ -214,7 +227,9 @@ export default function AdminAdvertising() {
             aria-busy={pending === 'credentials'}
             onClick={() => void checkCredentials()}
           >
-            {pending === 'credentials' && <Spinner size="xs" />} Check engine credentials
+            <BusyButtonContent busy={pending === 'credentials'}>
+              Check engine credentials
+            </BusyButtonContent>
           </button>
           <button
             type="button"
@@ -223,7 +238,7 @@ export default function AdminAdvertising() {
             aria-busy={pending === 'reload'}
             onClick={() => guard.close(() => void reload())}
           >
-            {pending === 'reload' && <Spinner size="xs" />} Reload settings
+            <BusyButtonContent busy={pending === 'reload'}>Reload settings</BusyButtonContent>
           </button>
           <AdvertMetadataExport key={user.id} />
         </div>
@@ -232,7 +247,10 @@ export default function AdminAdvertising() {
           earlier private state independently; this is not a forensic erasure guarantee.
         </p>
       </section>
-      <section aria-label="Publication controls">
+      <section
+        className="content-surface advert-settings__surface"
+        aria-label="Publication controls"
+      >
         <h3>Current and successor</h3>
         <div className="advert-settings__previews">
           <div>
@@ -287,12 +305,13 @@ export default function AdminAdvertising() {
               }
               onClick={() => void action(name)}
             >
-              {pending === name && <Spinner size="xs" />}{' '}
-              {name === 'prepare'
-                ? 'Prepare candidate'
-                : name === 'publish'
-                  ? 'Publish eligible candidate'
-                  : name.charAt(0).toUpperCase() + name.slice(1)}
+              <BusyButtonContent busy={pending === name}>
+                {name === 'prepare'
+                  ? 'Prepare candidate'
+                  : name === 'publish'
+                    ? 'Publish eligible candidate'
+                    : name.charAt(0).toUpperCase() + name.slice(1)}
+              </BusyButtonContent>
             </button>
           ))}
         </div>
@@ -304,6 +323,7 @@ export default function AdminAdvertising() {
         </p>
       </section>
       <form
+        className="content-surface"
         onSubmit={(e) => {
           e.preventDefault()
           void action('save-draft')
@@ -319,7 +339,9 @@ export default function AdminAdvertising() {
           <CatalogueSettings draft={draft} edit={edit} />
           <div className="actions">
             <button type="submit" disabled={!dirty || busy} aria-busy={pending === 'save-draft'}>
-              {pending === 'save-draft' && <Spinner size="xs" />} Save configuration draft
+              <BusyButtonContent busy={pending === 'save-draft'}>
+                Save configuration draft
+              </BusyButtonContent>
             </button>
             <button
               type="button"
@@ -330,12 +352,12 @@ export default function AdminAdvertising() {
               }
               onClick={() => void action('apply')}
             >
-              {pending === 'apply' && <Spinner size="xs" />} Apply saved settings
+              <BusyButtonContent busy={pending === 'apply'}>Apply saved settings</BusyButtonContent>
             </button>
           </div>
         </fieldset>
       </form>
-      <details>
+      <details className="content-surface advert-settings__audit">
         <summary>Usage and metadata audit</summary>
         <p className="note">
           Usage includes conservative reservations for unknown outcomes. Currency is an estimate in

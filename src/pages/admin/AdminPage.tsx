@@ -13,9 +13,9 @@ const AdminMembers = lazy(() => import('../../components/admin/AdminMembers'))
 const AdminAdvertising = lazy(() => import('../../components/admin/advertising/AdminAdvertising'))
 const views = [
   ['overview', 'Overview'],
-  ['usage', 'Usage details'],
-  ['activity', 'Shared activity'],
-  ['members', 'Family members'],
+  ['usage', 'Usage'],
+  ['activity', 'Activity'],
+  ['members', 'Members'],
   ['advertising', 'Advertising'],
 ] as const
 

@@ -1,6 +1,7 @@
-import { Spinner } from '../ui/Spinner'
+import { ActionIndicator } from '../ui/ActionIndicator'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { useEffect, useState } from 'react'
-import { Grid2X2 } from 'lucide-react'
+import { Grid2X2, RefreshCw } from 'lucide-react'
 import { useSudoku } from '../../features/sudoku/useSudoku'
 import type { SudokuGame } from '../../features/sudoku/types'
 import { SudokuBoard } from './SudokuBoard'
@@ -16,13 +17,17 @@ export default function SudokuWorkspace({
 }) {
   const sudoku = useSudoku(),
     [retained, setRetained] = useState<SudokuGame | null>(sudoku.game)
+  const manual = useManualRefresh(async () => {
+    await sudoku.refresh()
+  }, sudoku.pending || sudoku.offline)
+  const retrying = manual.refreshingFrom === 'retry'
   useEffect(() => {
     if (sudoku.game) setRetained(sudoku.game)
   }, [sudoku.game])
   const current = sudoku.game ?? retained
   if (current)
     return <SudokuBoard key={current.id} initial={current} sudoku={sudoku} onExit={onExit} />
-  if (sudoku.loading) return <LoadingState label="Opening your personal Sudoku…" />
+  if (sudoku.loading && !retrying) return <LoadingState label="Opening your personal Sudoku…" />
   return (
     <ContentSurface>
       <EmptyState icon={Grid2X2} title="Your personal Sudoku">
@@ -43,10 +48,12 @@ export default function SudokuWorkspace({
           <button
             type="button"
             className="secondary"
-            onClick={sudoku.refresh}
-            disabled={sudoku.pending || sudoku.offline || sudoku.refreshing}
+            onClick={() => void manual.refreshFrom('retry')}
+            disabled={sudoku.pending || sudoku.offline}
+            aria-disabled={retrying || undefined}
+            aria-busy={retrying || undefined}
           >
-            {sudoku.refreshing && <Spinner />}
+            <ActionIndicator busy={retrying} icon={RefreshCw} />
             Refresh
           </button>
         </div>

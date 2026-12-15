@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import type { WriteFailureHandler } from '../../app/execute-write'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store-hooks'
@@ -16,26 +17,29 @@ export function useCalendar() {
     fixedCacheKey: 'shared-calendar-write',
   })
   const ui = useAppSelector((state) => state.calendarUi)
+  const manual = useManualRefresh(async () => {
+    mutation.reset()
+    await dispatch(
+      calendarApi.endpoints.getCalendar.initiate(undefined, {
+        subscribe: false,
+        forceRefetch: true,
+      }),
+    )
+  }, false)
   return {
     events: query.data?.events ?? [],
     activity: query.data?.activity ?? [],
-    loading: !query.data && (query.isUninitialized || query.isLoading),
+    loading: !query.data && (query.isUninitialized || query.isFetching),
     refreshing: query.isFetching,
+    hasSnapshot: !!query.data,
     readError: shoppingError(query.error)?.message ?? '',
     pending: ui.busy,
     feedback: ui.feedback,
     error: shoppingError(mutation.error)?.message ?? shoppingError(query.error)?.message ?? '',
     failure: shoppingError(mutation.error) ?? shoppingError(query.error),
     clearError: mutation.reset,
-    refresh: () => {
-      mutation.reset()
-      void dispatch(
-        calendarApi.endpoints.getCalendar.initiate(undefined, {
-          subscribe: false,
-          forceRefetch: true,
-        }),
-      )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => void manual.refreshFrom('refresh'),
     add: async (draft: EventDraft, requestKey?: string, onFailure?: WriteFailureHandler) => {
       if (store.getState().calendarUi.busy) return false
       const old = store.getState().calendarUi.addition

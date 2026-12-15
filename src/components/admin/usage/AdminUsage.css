@@ -1,6 +1,5 @@
 .admin-usage {
   min-width: 0;
-
   overflow-wrap: anywhere;
 }
 .admin-usage h2 {
@@ -61,6 +60,7 @@
 .admin-usage__member-dates dd,
 .admin-usage__session dd {
   margin: var(--space-1) 0 0;
+  font-variant-numeric: tabular-nums;
 }
 .admin-usage__session {
   border-bottom: 1px solid var(--color-border);

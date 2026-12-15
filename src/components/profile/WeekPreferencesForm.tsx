@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { MapPin, Search } from 'lucide-react'
 import { weekContextApi } from '../../services/week-context-query'
@@ -6,21 +7,33 @@ import type { TownChoice, WeekPreferences } from '../../features/week-context/ty
 import { useDraftGuard } from '../../features/drafts/DraftProtection'
 import { Icon } from '../ui/Icon'
 import { LoadingState } from '../ui/LoadingState'
-import { Spinner } from '../ui/Spinner'
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import './WeekPreferencesForm.css'
 import { useWeekContext } from '../../features/week-context/useWeekContext'
 import { WeekContextStatus } from './WeekContextStatus'
 
 export function WeekPreferencesForm() {
   const query = weekContextApi.useGetWeekPreferencesQuery()
+  const intro = useRef<HTMLParagraphElement>(null)
+  const preferencesRefresh = useManualRefresh<'preferences'>(
+    async () => {
+      await query.refetch()
+    },
+    query.isFetching,
+    intro,
+  )
+  const retrying = preferencesRefresh.refreshingFrom !== null
   const context = useWeekContext()
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'week-context'>(async () => {
+    await context.refetch()
+  }, !context.data && context.isFetching)
   return (
     <>
-      <p className="note">
+      <p className="note" ref={intro} tabIndex={-1}>
         Choose your weather town and bank holiday region. These choices follow your account on every
         device. Fuel Prices can also use your weather town.
       </p>
-      {!query.data && query.isFetching ? (
+      {!query.data && query.isFetching && !retrying ? (
         <LoadingState label="Loading your preferences…" />
       ) : query.data ? (
         <PreferenceEditor preferences={query.data} />
@@ -29,26 +42,27 @@ export function WeekPreferencesForm() {
           {shoppingError(query.error)?.message ?? 'Unable to load your preferences.'}
         </p>
       )}
-      {query.isError && (
+      {(query.isError || retrying) && (
         <button
           type="button"
           className="secondary"
-          disabled={query.isFetching}
-          onClick={() => {
-            void query.refetch()
-          }}
+          aria-disabled={query.isFetching || retrying}
+          aria-busy={retrying}
+          onClick={(event) =>
+            void preferencesRefresh.refreshFrom('preferences', event.currentTarget)
+          }
         >
-          Reload preferences
+          <BusyButtonContent busy={retrying}>Reload preferences</BusyButtonContent>
         </button>
       )}
-      {query.data && query.isFetching && <Spinner label="Refreshing your preferences" />}
       <div className="week-preferences__source">
         <WeekContextStatus
           data={context.data}
-          loading={context.isFetching}
+          loading={!context.data && context.isFetching}
+          retrying={refreshingFrom !== null}
           error={context.isError}
           retry={() => {
-            void context.refetch()
+            void refreshFrom('week-context')
           }}
         />
       </div>
@@ -137,8 +151,13 @@ function PreferenceEditor({ preferences }: { preferences: WeekPreferences }) {
               void search(term.trim())
             }}
           >
-            {results.isFetching ? <Spinner size="xs" /> : <Icon icon={Search} />}
-            {results.isFetching ? 'Searching…' : 'Search'}
+            <BusyButtonContent
+              busy={results.isFetching}
+              busyLabel="Searching…"
+              icon={<Icon icon={Search} />}
+            >
+              Search
+            </BusyButtonContent>
           </button>
         </div>
         <p className="note" id={id + '-help'}>
@@ -244,8 +263,9 @@ function PreferenceEditor({ preferences }: { preferences: WeekPreferences }) {
         disabled={mutation.isLoading || changedElsewhere || !!term.trim()}
         aria-busy={mutation.isLoading}
       >
-        {mutation.isLoading && <Spinner size="xs" />}{' '}
-        {mutation.isLoading ? 'Saving…' : 'Save Week Ahead preferences'}
+        <BusyButtonContent busy={mutation.isLoading} busyLabel="Saving…">
+          Save Week Ahead preferences
+        </BusyButtonContent>
       </button>
       {!!term.trim() && (
         <p className="note">Select a search result or clear your search before saving.</p>

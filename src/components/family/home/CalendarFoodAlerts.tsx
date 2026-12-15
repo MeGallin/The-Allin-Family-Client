@@ -14,7 +14,7 @@ export function useFoodCalendarIndicatorStatus(): {
   refreshing: boolean
 } {
   const { data, isLoading, isError, isFetching } = useFoodAlerts()
-  const refreshing = !!isFetching
+  const refreshing = !data && isFetching
   const { alerts, unavailable, stale } = foodAlertView(data, isError, useNow())
   if (isLoading || (!unavailable && alerts.length === 0)) return { indicator: null, refreshing }
   const counts = alerts.reduce(
@@ -56,8 +56,7 @@ export function useFoodCalendarIndicatorStatus(): {
 
 export function CalendarFoodAlerts() {
   const { indicator, refreshing } = useFoodCalendarIndicatorStatus()
-  if (indicator)
-    return <IndicatorStrip indicators={[{ ...indicator, refreshing }]} dayLabel="today" />
+  if (indicator) return <IndicatorStrip indicators={[indicator]} dayLabel="today" />
   return refreshing ? (
     <IndicatorStrip
       indicators={[]}

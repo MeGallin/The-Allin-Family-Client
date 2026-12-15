@@ -1,5 +1,6 @@
 .app-shell {
-  width: min(var(--content-width), calc(100% - 2 * var(--page-gutter)));
+  --app-gutter: min(var(--page-gutter), 6.25vw);
+  width: min(var(--content-width), calc(100% - 2 * var(--app-gutter)));
   margin: 3rem auto var(--space-9);
 }
 
@@ -11,30 +12,39 @@
   letter-spacing: -0.045em;
 }
 
+.app-title .family-logo {
+  --family-logo-mark: min(var(--brand-shield-large), 26vw);
+}
+
 .app-shell > .family-footer {
   margin-top: var(--space-7);
 }
 
-.app-shell:has(.login-card) {
-  width: min(32rem, calc(100% - 2 * var(--page-gutter)));
+.app-shell.app-shell--auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: min(35rem, calc(100% - 2 * var(--app-gutter)));
+  margin-top: var(--space-6);
 }
 
-@media (min-width: 52rem) {
-  .app-shell:has(.login-card) {
-    width: min(56rem, calc(100% - 2 * var(--page-gutter)));
-  }
+.app-shell--auth > .family-footer {
+  margin-top: var(--space-6);
 }
 
-.app-status {
-  color: var(--color-text-muted);
+.app-shell--auth > .account-bar {
+  margin-top: 0;
+  padding-inline: min(var(--space-5), 8vw);
+  overflow-wrap: anywhere;
 }
 
-.app-error-card {
-  margin-top: var(--space-5);
+.app-inline-error,
+.app-session-notice {
+  margin: 0;
 }
 
-.app-inline-error {
-  margin-top: var(--space-4);
+.app-session-notice {
+  background: var(--color-surface);
 }
 
 @media (min-width: 36rem) {

@@ -1,3 +1,4 @@
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { useRemovals } from '../removals/useRemovals'
 import { useAppDispatch, useAppSelector, useAppStore } from '../../app/store-hooks'
 import { shoppingApi, shoppingError, type ShoppingWrite } from '../../services/shopping-query'
@@ -16,24 +17,27 @@ export function useShopping() {
   const ui = useAppSelector((state) => state.shoppingUi)
   const mutate = (action: ShoppingWrite['action'], body: object) =>
     dispatch(executeShoppingWrite(action, body))
+  const manual = useManualRefresh(async () => {
+    mutation.reset()
+    await dispatch(
+      shoppingApi.endpoints.getShopping.initiate(undefined, {
+        subscribe: false,
+        forceRefetch: true,
+      }),
+    )
+  }, false)
   return {
     items: query.data?.items ?? [],
     activity: query.data?.activity ?? [],
-    loading: !query.data && (query.isUninitialized || query.isLoading),
+    loading: !query.data && (query.isUninitialized || query.isFetching),
     refreshing: query.isFetching,
+    hasSnapshot: !!query.data,
     pending: ui.busy,
     error: shoppingError(mutation.error)?.message ?? shoppingError(query.error)?.message ?? '',
     failure: shoppingError(mutation.error) ?? shoppingError(query.error),
     feedback: ui.feedback,
-    refresh: () => {
-      mutation.reset()
-      void dispatch(
-        shoppingApi.endpoints.getShopping.initiate(undefined, {
-          subscribe: false,
-          forceRefetch: true,
-        }),
-      )
-    },
+    manuallyRefreshing: manual.refreshingFrom === 'refresh',
+    refresh: () => void manual.refreshFrom('refresh'),
     add: async (title: string, important = false) => {
       if (store.getState().shoppingUi.busy) return false
       if (

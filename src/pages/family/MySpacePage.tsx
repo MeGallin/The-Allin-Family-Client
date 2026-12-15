@@ -1,15 +1,15 @@
 import { Spinner } from '../../components/ui/Spinner'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Grid2X2, Library, Plus, Users } from 'lucide-react'
+import { ArrowLeft, Grid2X2, Library, Plus, Users } from 'lucide-react'
 import { useFocusTimer } from '../../features/focus-timer/useFocusTimer'
 import { useDailyWord } from '../../features/daily-word/useDailyWord'
-import { NonogramArt } from '../../components/nonograms/NonogramArt'
 import { useNonograms } from '../../features/nonograms/useNonograms'
 import { nonogramDirty } from '../../features/nonograms/nonograms-ui-slice'
 import { useSudoku } from '../../features/sudoku/useSudoku'
 import { useWidgets } from '../../features/widgets/useWidgets'
 import { useEditingRecord } from '../../hooks/useEditingRecord'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import type { FamilyWidget } from '../../features/widgets/types'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui/Tabs'
@@ -21,6 +21,7 @@ import { RefreshButton } from '../../components/ui/RefreshButton'
 import { CollectionToolbar } from '../../components/ui/CollectionToolbar'
 import { RemovalConfirmation } from '../../components/removals/RemovalConfirmation'
 import { WidgetLibrary } from '../../components/widgets/WidgetLibrary'
+import { WidgetAppIcon } from '../../components/widgets/WidgetStoreArt'
 import { WidgetShelf } from '../../components/widgets/WidgetShelf'
 import { activeBuiltinWidget } from '../../features/widgets/builtin-widgets'
 import './MySpacePage.css'
@@ -52,7 +53,6 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
     widgets,
     ownerId,
     loading,
-    refreshing,
     pending,
     feedback,
     error,
@@ -79,6 +79,22 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
   const view = ['widgets', 'family'].includes(search.get('view') ?? '')
     ? search.get('view')!
     : 'library'
+  const { refreshingFrom, refreshFrom } = useManualRefresh<'store' | 'collection'>(
+    async () => {
+      if (view !== 'library') {
+        await refresh()
+        return
+      }
+      await Promise.allSettled([
+        refresh(),
+        nonograms.refresh(),
+        sudoku.refresh(),
+        word.refresh(),
+        focus.refresh(),
+      ])
+    },
+    pending || loading || (view === 'library' && sudoku.pending),
+  )
   const nonogramsSelected = view === 'widgets' && search.get('tool') === 'nonograms'
   const sudokuSelected = view === 'widgets' && search.get('tool') === 'sudoku'
   const focusSelected = view === 'widgets' && search.get('tool') === 'focus'
@@ -229,42 +245,49 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
   return (
     <div
       className={
-        'page-stack page-enter' +
+        'page-stack page-enter widget-workspaces' +
         (view === 'library' ? ' widget-store-page' : '') +
-        (openedTitle ? ' opened-widget-tool' : '') +
-        (builtin?.id === 'jobs' ? ' household-jobs-tool' : '')
+        (openedTitle ? ' opened-widget-tool' : '')
       }
     >
       <PageHeader
-        title={openedTitle ?? 'Widget Store'}
+        title={
+          openedTitle ??
+          (view === 'family'
+            ? 'Family widgets'
+            : view === 'widgets'
+              ? 'My widgets'
+              : 'Widget Store')
+        }
         description={
           personalTitle
-            ? 'Personal · saved for your account.'
+            ? 'Personal'
             : wordResultsSelected
-              ? 'Shared finished results from your family.'
+              ? 'Shared by your family'
               : openedSetup
                 ? openedSetup.kind === 'fuel-prices'
                   ? 'Personal · Searches aren’t saved.'
                   : `${openedSetup.title} · ${openedSetup.visibility === 'private' ? 'Personal' : 'Family'}`
-                : (builtin?.description ?? 'Little apps for everyday family life.')
+                : builtin
+                  ? 'Shared family tool'
+                  : view === 'family'
+                    ? 'Open a tool or a collection shared with your family.'
+                    : view === 'widgets'
+                      ? 'Open your saved tools and games.'
+                      : 'Little apps for everyday family life.'
         }
         action={
           openedTitle ? (
             <Link className="opened-widget-tool__store" to="/my-space?view=library">
+              <Icon icon={ArrowLeft} />
               Widget Store
             </Link>
           ) : view === 'library' ? (
             <RefreshButton
               label="Refresh your widgets"
-              disabled={pending || sudoku.pending || loading}
-              busy={!loading && refreshing}
-              onClick={() => {
-                refresh()
-                nonograms.refresh()
-                sudoku.refresh()
-                word.refresh()
-                focus.refresh()
-              }}
+              disabled={pending || sudoku.pending || loading || refreshingFrom === 'collection'}
+              busy={refreshingFrom === 'store'}
+              onClick={() => void refreshFrom('store')}
             />
           ) : (
             <button type="button" onClick={() => change({ view: 'library' })}>
@@ -283,10 +306,10 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
         {!openedTitle && view !== 'library' && (
           <CollectionToolbar
             label="Refresh your widgets"
-            busy={pending || loading}
-            refreshing={!loading && refreshing}
+            busy={pending || loading || refreshingFrom === 'store'}
+            refreshing={refreshingFrom === 'collection'}
             feedback={feedback}
-            onRefresh={refresh}
+            onRefresh={() => void refreshFrom('collection')}
           >
             <p className="note">
               {view === 'family'
@@ -295,7 +318,6 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
             </p>
           </CollectionToolbar>
         )}
-        {openedTitle && !loading && refreshing && <Spinner label="Refreshing saved widgets…" />}
         {[
           { name: 'Nonograms', active: nonogramsSelected, request: nonograms },
           { name: 'Sudoku', active: sudokuSelected, request: sudoku },
@@ -303,10 +325,13 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
           { name: 'Focus Timer', active: focusSelected, request: focus },
         ].map(
           ({ name, active, request }) =>
+            !openedTitle &&
             !active &&
-            (request.loading || request.refreshing) && (
+            request.loading && (
               <p key={name} className="note" role="status">
-                <Spinner /> Checking {name} installation…
+                <span className="loading-indicator-delay">
+                  <Spinner /> Checking {name} installation…
+                </span>
               </p>
             ),
         )}
@@ -410,82 +435,91 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
             <WidgetShelf
               compactShelf={!!openedTitle}
               extraShelfItem={
-                <>
-                  {view === 'family' && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-pressed={wordResultsSelected}
-                      onClick={() => change({ view: 'family', tool: 'word-results' })}
-                    >
-                      <span>
-                        <strong>Daily Word results</strong>
-                        <small>Finished · Shared by choice</small>
-                      </span>
-                    </button>
-                  )}
-                  {view === 'widgets' && focus.installed && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-pressed={focusSelected}
-                      disabled={!!focus.removals['focus-timer']}
-                      onClick={() => change({ view: 'widgets', tool: 'focus' })}
-                    >
-                      <span>
-                        <strong>Focus Timer</strong>
-                        <small>Installed · Personal</small>
-                      </span>
-                    </button>
-                  )}
-                  {view === 'widgets' && word.installed && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-pressed={wordSelected}
-                      disabled={!!word.removals['daily-word']}
-                      onClick={() => change({ view: 'widgets', tool: 'word' })}
-                    >
-                      <span>
-                        <strong>Daily Word</strong>
-                        <small>Installed · Personal</small>
-                      </span>
-                    </button>
-                  )}
-                  {view === 'widgets' && personalNonogram && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-pressed={nonogramsSelected}
-                      disabled={!!nonograms.removals.nonograms}
-                      onClick={() => change({ view: 'widgets', tool: 'nonograms' })}
-                    >
-                      <NonogramArt />
-                      <span>
-                        <strong>Nonograms</strong>
-                        <small>
-                          Continue · {personalNonogram.size}×{personalNonogram.size} ·{' '}
-                          {nonogramDirty(nonograms.ui.draft) ? 'Unsaved marks' : 'Saved'}
-                        </small>
-                      </span>
-                    </button>
-                  )}
-                  {view === 'widgets' && sudoku.game ? (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-pressed={sudokuSelected}
-                      onClick={() => change({ view: 'widgets', tool: 'sudoku' })}
-                      disabled={!!sudoku.removals[sudoku.game.id]}
-                    >
-                      <Icon icon={Grid2X2} />
-                      <span>
-                        <strong>Sudoku</strong>
-                        <small>Installed · Personal</small>
-                      </span>
-                    </button>
-                  ) : undefined}
-                </>
+                (view === 'family' ||
+                  focus.installed ||
+                  word.installed ||
+                  personalNonogram ||
+                  sudoku.game) && (
+                  <>
+                    {view === 'family' && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={wordResultsSelected}
+                        onClick={() => change({ view: 'family', tool: 'word-results' })}
+                      >
+                        <WidgetAppIcon id="word" compact />
+                        <span>
+                          <strong>Daily Word results</strong>
+                          <small>Finished · Shared by choice</small>
+                        </span>
+                      </button>
+                    )}
+                    {view === 'widgets' && focus.installed && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={focusSelected}
+                        disabled={!!focus.removals['focus-timer']}
+                        onClick={() => change({ view: 'widgets', tool: 'focus' })}
+                      >
+                        <WidgetAppIcon id="focus" compact />
+                        <span>
+                          <strong>Focus Timer</strong>
+                          <small>Installed · Personal</small>
+                        </span>
+                      </button>
+                    )}
+                    {view === 'widgets' && word.installed && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={wordSelected}
+                        disabled={!!word.removals['daily-word']}
+                        onClick={() => change({ view: 'widgets', tool: 'word' })}
+                      >
+                        <WidgetAppIcon id="word" compact />
+                        <span>
+                          <strong>Daily Word</strong>
+                          <small>Installed · Personal</small>
+                        </span>
+                      </button>
+                    )}
+                    {view === 'widgets' && personalNonogram && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={nonogramsSelected}
+                        disabled={!!nonograms.removals.nonograms}
+                        onClick={() => change({ view: 'widgets', tool: 'nonograms' })}
+                      >
+                        <WidgetAppIcon id="nonograms" compact />
+                        <span>
+                          <strong>Nonograms</strong>
+                          <small>
+                            Continue · {personalNonogram.size}×{personalNonogram.size} ·{' '}
+                            {nonogramDirty(nonograms.ui.draft) ? 'Unsaved marks' : 'Saved'}
+                          </small>
+                        </span>
+                      </button>
+                    )}
+                    {view === 'widgets' && sudoku.game ? (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-pressed={sudokuSelected}
+                        onClick={() => change({ view: 'widgets', tool: 'sudoku' })}
+                        disabled={!!sudoku.removals[sudoku.game.id]}
+                      >
+                        <WidgetAppIcon id="sudoku" compact />
+                        <span>
+                          <strong>Sudoku</strong>
+                          <small>Installed · Personal</small>
+                        </span>
+                      </button>
+                    ) : undefined}
+                  </>
+                )
               }
               alternateContent={
                 nonogramsSelected ? (
@@ -525,6 +559,7 @@ export default function MySpacePage({ onSessionExpired }: { onSessionExpired: ()
               }
               scope={view === 'family' ? 'family' : 'mine'}
               selectedId={search.get('widget') ?? ''}
+              selectedTool={search.get('tool')}
               initialFuel={search.get('fuel') === 'B7_STANDARD' ? 'B7_STANDARD' : 'E10'}
               onSelect={(id) => change({ widget: id })}
               onEdit={edit}

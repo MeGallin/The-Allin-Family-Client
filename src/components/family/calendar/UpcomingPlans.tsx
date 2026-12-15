@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { Link } from 'react-router'
 import { CalendarDays } from 'lucide-react'
 import { useCalendar } from '../../../features/calendar/useCalendar'
@@ -11,7 +11,7 @@ import { EventCountdown } from './EventCountdown'
 import { useNow } from '../../../hooks/useNow'
 
 export function UpcomingPlans() {
-  const { events, loading, refreshing, error, refresh } = useCalendar()
+  const { events, loading, manuallyRefreshing, error, refresh } = useCalendar()
   const upcoming = upcomingEvents(events, useNow())
   const next = upcoming[0]
   return (
@@ -21,13 +21,18 @@ export function UpcomingPlans() {
       className="upcoming-plans"
     >
       {loading ? <LoadingState label="Loading family plans…" /> : null}
-      {!loading && refreshing && !error && <Spinner label="Refreshing family plans…" />}
+
       {error && (
         <p className="error" role="alert">
           {error}{' '}
-          <button type="button" className="button-link" disabled={refreshing} onClick={refresh}>
-            {!loading && refreshing && <Spinner />}
-            Try again
+          <button
+            type="button"
+            className="button-link"
+            disabled={manuallyRefreshing}
+            aria-busy={manuallyRefreshing || undefined}
+            onClick={refresh}
+          >
+            <BusyButtonContent busy={manuallyRefreshing}>Try again</BusyButtonContent>
           </button>
         </p>
       )}

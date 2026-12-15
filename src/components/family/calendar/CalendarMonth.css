@@ -1,0 +1,99 @@
+.calendar-month > .panel__header {
+  flex-wrap: wrap;
+}
+.calendar-month > .panel__header h2,
+.calendar-month__selected {
+  font: 400 var(--text-xl) / var(--line-compact) var(--font-display);
+}
+.calendar-month__steppers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.calendar-month__steppers button {
+  padding-inline: var(--space-2);
+  min-width: var(--control-min-height);
+}
+.calendar-month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.calendar-month__weekday {
+  text-align: center;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.calendar-month__day > span {
+  display: grid;
+  grid-template-rows: auto var(--space-2);
+  justify-items: center;
+  align-content: center;
+  min-height: var(--control-min-height);
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.calendar-month__marker {
+  align-self: end;
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  color: var(--color-link);
+  background: currentColor;
+}
+.calendar-month__day input[aria-current='date'] + span,
+.calendar-month__day:hover > span {
+  border-color: var(--color-accent);
+}
+.calendar-month__day input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+  position: relative;
+  z-index: 1;
+}
+.calendar-month__day input:checked + span {
+  background: var(--color-action);
+  color: var(--color-text-on-action);
+  border-color: var(--color-action);
+}
+.calendar-month__day input:checked + span .calendar-month__marker {
+  color: inherit;
+}
+.calendar-month__selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-block: var(--space-4) var(--space-2);
+}
+.calendar-month__selected span {
+  color: var(--color-text-muted);
+  font: var(--text-xs) / var(--line-compact) var(--font-body);
+}
+@container family-content (max-width: 22rem) {
+  .calendar-month.content-surface {
+    padding-inline: var(--space-2);
+  }
+  .calendar-month__grid {
+    column-gap: 0;
+  }
+}
+@container family-content (max-width: 11rem) {
+  .calendar-month__weekday {
+    font-size: min(var(--text-caption), 6cqi);
+    overflow-wrap: normal;
+  }
+  .calendar-month__day > span {
+    font-size: min(var(--text-md), 8cqi);
+  }
+}

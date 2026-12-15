@@ -1,4 +1,4 @@
-import { Spinner } from '../../ui/Spinner'
+import { BusyButtonContent } from '../../ui/BusyButtonContent'
 import { useCreateRecovery } from '../../../hooks/useCreateRecovery'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useMemories } from '../../../features/memories/useMemories'
@@ -266,14 +266,9 @@ export default function MemoryComposer({
         )}
         <div className="actions">
           <button type="submit" disabled={pending || stale}>
-            {pending && <Spinner />}
-            {pending
-              ? 'Saving…'
-              : recovery.uncertain
-                ? 'Retry this save'
-                : original
-                  ? 'Save changes'
-                  : 'Share memory'}
+            <BusyButtonContent busy={pending} busyLabel="Saving…">
+              {recovery.uncertain ? 'Retry this save' : original ? 'Save changes' : 'Share memory'}
+            </BusyButtonContent>
           </button>
           <button type="button" className="secondary" disabled={pending} onClick={close}>
             Cancel

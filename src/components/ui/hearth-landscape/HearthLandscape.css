@@ -1,0 +1,13 @@
+.hearth-landscape {
+  --hearth-landscape-sky: #192e48;
+  --hearth-landscape-image: url('./landscape-night.svg');
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--hearth-landscape-sky) var(--hearth-landscape-image) center / cover no-repeat;
+  pointer-events: none;
+}
+:root[data-theme='light'] .hearth-landscape {
+  --hearth-landscape-sky: #f9e6c7;
+  --hearth-landscape-image: url('./landscape-day.svg');
+}

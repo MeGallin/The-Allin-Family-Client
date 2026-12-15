@@ -36,7 +36,7 @@ export function FamilyNavigation({
               }
             >
               <Icon icon={icon} />
-              <span>{mobile ? (mobileLabel ?? personalLabel) : personalLabel}</span>
+              <span>{mobile || compact ? (mobileLabel ?? label) : personalLabel}</span>
             </NavLink>
           )
         })}

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
-import { Spinner } from '../../ui/Spinner'
 import { usePolls } from '../../../features/polls/usePolls'
 import { useShopping } from '../../../features/shopping/useShopping'
 import { homePolls } from '../../../features/family/home-view'
@@ -18,18 +17,18 @@ import './HomePriorities.css'
 export function HomePriorities({ children }: { children?: ReactNode }) {
   const polls = usePolls()
   const shopping = useShopping()
-  const pollsRefreshing = polls.refreshing
-  const shoppingRefreshing = shopping.refreshing
   const { open, nextClosing, recentResult, awaitingVote } = homePolls(polls.polls, useNow())
   // Feature the soonest cutoff so the question and countdown always refer to one poll.
   const poll = nextClosing ?? recentResult
   const needed = shopping.items.filter((item) => !item.checked)
   const important = needed.filter((item) => item.important).length
   return (
-    <section className="home-activity" aria-labelledby="home-activity-title">
+    <section className="home-activity content-surface" aria-labelledby="home-activity-title">
       <header className="home-activity__heading">
         <h2 id="home-activity-title">Around the family</h2>
-        <p>The useful bits of home, gathered in one place.</p>
+        <Link to="/my-space">
+          Widgets <Icon icon={ArrowUpRight} />
+        </Link>
       </header>
       <div className="home-family-index">
         <HomeDinnerSummary />
@@ -40,7 +39,11 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
             aria-label="Family polls"
             className="home-index-item"
           >
-            <HomeDataError error={polls.error} retry={polls.refresh} busy={pollsRefreshing} />
+            <HomeDataError
+              error={polls.error}
+              retry={polls.refresh}
+              busy={polls.manuallyRefreshing}
+            />
             <Link
               to={poll ? pollLink(poll) : builtinWidgetPath('polls')}
               className="home-index-row"
@@ -51,7 +54,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                 <small>Decisions for everyone</small>
               </span>
               <span className="home-index-row__status">
-                {polls.loading || polls.error ? (
+                {polls.loading || (polls.error && !polls.hasSnapshot) ? (
                   <strong>{polls.loading ? 'Loading polls…' : 'Open polls to check'}</strong>
                 ) : (
                   <span className="home-index-row__metrics">
@@ -61,7 +64,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                     </span>
                   </span>
                 )}
-                {!polls.loading && !polls.error && (
+                {!polls.loading && (!polls.error || polls.hasSnapshot) && (
                   <>
                     <span className="home-index-row__title">
                       {poll?.title ?? 'No live polls right now'}
@@ -84,12 +87,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                 )}
               </span>
               <span className="home-index-row__action">
-                Open{' '}
-                {pollsRefreshing ? (
-                  <Spinner size="md" label="Checking polls" />
-                ) : (
-                  <Icon icon={ArrowUpRight} />
-                )}
+                Open <Icon icon={ArrowUpRight} />
               </span>
             </Link>
           </section>
@@ -97,7 +95,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
             <HomeDataError
               error={shopping.error}
               retry={shopping.refresh}
-              busy={shoppingRefreshing}
+              busy={shopping.manuallyRefreshing}
             />
             <Link to={builtinWidgetPath('shopping', 'show=needed')} className="home-index-row">
               <WidgetAppIcon id="shopping" compact />
@@ -106,7 +104,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                 <small>Shared things to pick up</small>
               </span>
               <span className="home-index-row__status">
-                {shopping.loading || shopping.error ? (
+                {shopping.loading || (shopping.error && !shopping.hasSnapshot) ? (
                   <strong>
                     {shopping.loading ? 'Loading shopping…' : 'Open the list to check'}
                   </strong>
@@ -133,12 +131,7 @@ export function HomePriorities({ children }: { children?: ReactNode }) {
                 )}
               </span>
               <span className="home-index-row__action">
-                Open{' '}
-                {shoppingRefreshing ? (
-                  <Spinner size="md" label="Checking shopping" />
-                ) : (
-                  <Icon icon={ArrowUpRight} />
-                )}
+                Open <Icon icon={ArrowUpRight} />
               </span>
             </Link>
           </section>

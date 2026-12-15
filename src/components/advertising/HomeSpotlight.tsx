@@ -1,3 +1,4 @@
+import { BusyButtonContent } from '../ui/BusyButtonContent'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAppDispatch, useAppSelector } from '../../app/store-hooks'
@@ -247,12 +248,13 @@ export function HomeSpotlight() {
           aria-busy={checking}
           onClick={() => void follow()}
         >
-          {checking && <Spinner size="xs" />}{' '}
-          {checking ? 'Checking…' : current.image ? destination.shortLabel : destination.label}
+          <BusyButtonContent busy={checking} busyLabel="Checking…">
+            {current.image ? destination.shortLabel : destination.label}
+          </BusyButtonContent>
         </button>
         {refreshing && !checking && (
-          <span className="home-spotlight__refresh">
-            <Spinner size="xs" label={refreshStatus} />
+          <span className="sr-only" role="status" aria-live="off" aria-label={refreshStatus}>
+            {refreshStatus}
           </span>
         )}
       </AdvertCard>

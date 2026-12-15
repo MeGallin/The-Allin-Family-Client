@@ -1,5 +1,7 @@
+import { ActionIndicator } from '../ui/ActionIndicator'
+import { useManualRefresh } from '../../hooks/useManualRefresh'
 import { Spinner } from '../ui/Spinner'
-import { Grid2X2 } from 'lucide-react'
+import { Grid2X2, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useAppDispatch } from '../../app/store-hooks'
 import { useNonograms } from '../../features/nonograms/useNonograms'
@@ -23,6 +25,10 @@ import './NonogramWorkspace.css'
 export default function NonogramWorkspace({ onInstall }: { onInstall: () => void }) {
   const game = useNonograms(),
     dispatch = useAppDispatch()
+  const manual = useManualRefresh(async () => {
+    await game.refresh()
+  }, game.pending || game.offline)
+  const retrying = manual.refreshingFrom === 'retry'
   useEffect(() => {
     if (game.game && game.ownerId)
       dispatch(nonogramOpened({ ownerId: game.ownerId, game: game.game }))
@@ -30,7 +36,7 @@ export default function NonogramWorkspace({ onInstall }: { onInstall: () => void
   const current = game.ui.draft?.base ?? game.game
   if (current && game.ui.draft)
     return <Board key={current.puzzleId} initial={current} game={game} />
-  if (game.loading) return <LoadingState label="Opening your personal Nonograms…" />
+  if (game.loading && !retrying) return <LoadingState label="Opening your personal Nonograms…" />
   return (
     <ContentSurface>
       <EmptyState icon={Grid2X2} title="Your personal Nonograms">
@@ -51,10 +57,12 @@ export default function NonogramWorkspace({ onInstall }: { onInstall: () => void
           <button
             type="button"
             className="secondary"
-            disabled={game.pending || game.offline || game.refreshing}
-            onClick={game.refresh}
+            disabled={game.pending || game.offline}
+            aria-disabled={retrying || undefined}
+            aria-busy={retrying || undefined}
+            onClick={() => void manual.refreshFrom('retry')}
           >
-            {game.refreshing && <Spinner />}
+            <ActionIndicator busy={retrying} icon={RefreshCw} />
             Refresh
           </button>
         </div>
@@ -395,7 +403,7 @@ function Board({ initial, game }: { initial: NonogramGame; game: Controller }) {
           </p>
         </div>
       )}
-      {game.refreshing && !refreshing && <Spinner label="Refreshing Nonograms…" />}
+
       <p role="status">{message}</p>
       <div className="actions">
         <button type="button" className="secondary" disabled={locked || !solution} onClick={check}>
