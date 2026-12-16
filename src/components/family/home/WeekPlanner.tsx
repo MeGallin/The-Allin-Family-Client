@@ -29,6 +29,7 @@ import { calendarEventPath } from '../../../features/calendar/calendar-selection
 import { useHomeOverview } from '../../../features/family/useHomeOverview'
 import type { CalendarFuelData, FuelOverview } from '../../../features/fuel-prices/useHomeFuel'
 import { HomeOverview } from '../HomeOverview'
+import { CockatielMascot } from '../../mascot/CockatielMascot'
 import './WeekPlanner.css'
 import './WeekPlannerLayout.css'
 
@@ -362,9 +363,12 @@ export function WeekPlanner({
           className="week-planner__agenda"
           aria-labelledby={rangeId + '-agenda-title'}
         >
-          <h3 id={rangeId + '-agenda-title'} aria-live="polite">
-            {activeIndex === 0 ? 'Today' : format(activeDay, 'EEEE d MMMM')}
-          </h3>
+          <div className="week-planner__agenda-heading">
+            <h3 id={rangeId + '-agenda-title'} aria-live="polite">
+              {activeIndex === 0 ? 'Today' : format(activeDay, 'EEEE d MMMM')}
+            </h3>
+            {activeIndex === 0 && <CockatielMascot className="week-planner__mascot" />}
+          </div>
           {selectedDayAgenda(activeDay, activeIndex)}
         </section>
         {!warningFeed.isLoading && (warningView.unavailable || warningView.stale) && (

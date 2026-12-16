@@ -15,7 +15,6 @@ import { PageErrorBoundary } from '../ui/PageErrorBoundary'
 import { PendingRemovals } from '../removals/PendingRemovals'
 import { FamilyBrand } from '../brand/FamilyBrand'
 import { FamilyFooter } from '../brand/FamilyFooter'
-import { CockatielMascot } from '../mascot/CockatielMascot'
 import { CurrentClock } from '../ui/current-clock/CurrentClock'
 import { activeBuiltinWidget } from '../../features/widgets/builtin-widgets'
 import './FamilyLayout.css'
@@ -89,7 +88,6 @@ export function FamilyLayout({ user, onChangePassword, onLogout, loggingOut, err
             <Link to="/" className="family-brand" aria-label="The Allin Family home">
               <FamilyBrand size="small" />
             </Link>
-            <CockatielMascot className="family-layout__mascot" />
           </div>
           <div className="family-layout__navigation">
             <div id="family-navigation-content" className="family-layout__navigation-content">
