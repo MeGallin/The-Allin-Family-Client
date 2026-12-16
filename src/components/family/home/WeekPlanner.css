@@ -319,19 +319,13 @@
   margin: 0 0 var(--space-2);
   font: 400 var(--text-lg) / var(--line-compact) var(--font-display);
 }
-.week-planner__agenda-heading > .week-planner__mascot {
-  display: none;
+.week-planner__agenda-heading:has(> .week-planner__mascot) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
 }
-@media (width < 40rem) {
-  .week-planner__agenda-heading:has(> .week-planner__mascot) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: end;
-  }
-  .week-planner__agenda-heading > .week-planner__mascot {
-    display: block;
-    width: clamp(var(--space-6), 16vw, var(--space-8));
-    /* The painted perch ends at 94% of the 3:2 image canvas. */
-    transform: translateY(6%);
-  }
+.week-planner__agenda-heading > .week-planner__mascot {
+  width: clamp(var(--space-6), 16vw, var(--space-8));
+  /* The painted perch ends at 94% of the 3:2 image canvas. */
+  transform: translateY(6%);
 }
